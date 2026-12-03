@@ -54,3 +54,6 @@ artifacts/
 obj~/
 bin~/
 docs/la_ref/
+
+# Third-party asset library (CC0/OFL/CC-BY downloads; see docs/42_Free_Asset_Library.md). Kept out of git and out of Unity's Assets/ so nothing ships until it is picked.
+/ExternalAssets/
