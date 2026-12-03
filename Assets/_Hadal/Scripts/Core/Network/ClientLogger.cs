@@ -37,6 +37,7 @@ namespace Hadal.Core.Network
                 return;
             Application.logMessageReceived += OnLogMessage;
             Application.quitting += OnQuitting;
+            Application.focusChanged += OnFocusChanged;
             _hooked = true;
             _nextFlush = Time.time + FlushIntervalSeconds;
         }
@@ -53,10 +54,18 @@ namespace Hadal.Core.Network
                 return;
             Application.logMessageReceived -= OnLogMessage;
             Application.quitting -= OnQuitting;
+            Application.focusChanged -= OnFocusChanged;
             _hooked = false;
         }
 
         private void OnQuitting() => Flush();
+
+        // Android rarely sends "quitting": a backgrounded app is simply killed, so send what is queued on the way out.
+        private void OnFocusChanged(bool focused)
+        {
+            if (!focused)
+                Flush();
+        }
 
         private void OnLogMessage(string condition, string stackTrace, LogType type)
         {

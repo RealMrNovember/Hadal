@@ -41,6 +41,7 @@ namespace Hadal.Core.Network
         private bool _patchChecked;
         private bool _blocked;
         private string _accessToken = string.Empty;
+        private DateTime? _backgroundedAt;
 
         public NetworkStateReceiver(
             IWebSocketClient webSocket,
@@ -84,6 +85,7 @@ namespace Hadal.Core.Network
             _webSocket.OnMessageReceived += HandleMessageReceived;
             _webSocket.OnConnected += HandleConnected;
             _webSocket.OnDisconnected += HandleDisconnected;
+            Application.focusChanged += HandleFocusChanged;
             _listening = true;
         }
 
@@ -95,6 +97,7 @@ namespace Hadal.Core.Network
             _webSocket.OnMessageReceived -= HandleMessageReceived;
             _webSocket.OnConnected -= HandleConnected;
             _webSocket.OnDisconnected -= HandleDisconnected;
+            Application.focusChanged -= HandleFocusChanged;
             _listening = false;
         }
 
@@ -192,6 +195,43 @@ namespace Hadal.Core.Network
             _blocked = true;
             _localBus.Publish(new ClientUpdateRequiredEvent { RequiredVersion = required, LatestVersion = latest, Url = url });
             Debug.LogWarning($"[NetworkStateReceiver] Client {Application.version} is below the required {required} — not connecting.");
+        }
+
+        // Wall clock on purpose: the monotonic clock stops while an Android phone sleeps.
+        private void HandleFocusChanged(bool focused)
+        {
+            if (!focused)
+            {
+                _backgroundedAt ??= DateTime.UtcNow;
+                return;
+            }
+
+            if (_backgroundedAt is not { } since)
+                return;
+            _backgroundedAt = null;
+            Resume((DateTime.UtcNow - since).TotalSeconds);
+        }
+
+        /// <summary>The app is back after <paramref name="awaySeconds"/> in the background (AppResumePolicy).</summary>
+        public void Resume(double awaySeconds)
+        {
+            var action = AppResumePolicy.Decide(awaySeconds);
+            if (action == ResumeAction.None || !ShouldConnect)
+                return;
+
+            Debug.Log($"[NetworkStateReceiver] Back after {awaySeconds:0}s in the background: {action}.");
+            if (action == ResumeAction.RecheckAndReconnect)
+                _patchChecked = false;
+
+            // Drop the socket ourselves: Disconnect() unhooks before closing, so HandleDisconnected would not run.
+            if (_webSocket.ConnectionState != WebSocketConnectionState.Closed)
+                _webSocket.Disconnect();
+            HandleDisconnected();
+            _reconnectDelay = InitialReconnectDelaySeconds;
+            _nextReconnectAt = 0f;
+            _localBus.Publish(new NetworkReconnectingEvent { Message = "Reconnecting..." });
+            _reconnectingAnnounced = true;
+            _ = ConnectAsync();
         }
 
         private void HandleConnected()
