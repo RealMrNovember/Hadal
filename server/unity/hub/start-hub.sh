@@ -6,5 +6,5 @@ sleep 1
 fluxbox >/dev/null 2>&1 &
 x11vnc -display :1 -forever -shared -nopw -localhost -quiet &
 websockify --web /usr/share/novnc 6080 localhost:5900 &
-# /usr/local/bin/unityhub adds --no-sandbox (Electron refuses to run as root without it).
+# /usr/local/bin/unityhub picks the right flags for Hub 3 (Electron) or Hub 4 (gpui).
 exec unityhub

@@ -6,6 +6,7 @@ FROM ${EDITOR_IMAGE}
 RUN apt-get update \
  && apt-get install -y --no-install-recommends wget gnupg ca-certificates xvfb x11vnc fluxbox novnc websockify \
       xdg-utils desktop-file-utils \
+      mesa-vulkan-drivers libvulkan1 \
  && wget -qO - https://hub.unity3d.com/linux/keys/public | gpg --dearmor -o /usr/share/keyrings/Unity_Technologies_ApS.gpg \
  && echo "deb [signed-by=/usr/share/keyrings/Unity_Technologies_ApS.gpg] https://hub.unity3d.com/linux/repos/deb stable main" \
       > /etc/apt/sources.list.d/unityhub.list \
@@ -15,6 +16,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends /tmp/chrome.deb \
  && rm -rf /tmp/chrome.deb /var/lib/apt/lists/*
 
+# Hub 4 draws with Vulkan (gpui); Xvfb has no GPU, so Mesa's software driver (lavapipe) keeps it from exiting 255.
 # Sign-in flow: Hub opens the system browser (Chrome), which hands the unityhub:// deep link back
 # through xdg-open. Both Chrome and Hub's Electron need --no-sandbox as root, hence the wrappers.
 COPY chrome-wrapper.sh /usr/local/bin/hub-chrome

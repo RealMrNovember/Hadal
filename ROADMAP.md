@@ -61,7 +61,7 @@ Ayrıntılar aşağıda, aynı sırayla.
   - bulunan hatalar: postada taşan kaynak toplamı göndereni ödüyordu; long sınırını aşan hediye bakiyeyi sıfırlıyordu
 - ✅ Zamanlayıcılar (`9d27726`, `TimerSafetyTests`): inşaat, araştırma, eğitim, iyileştirme, sefer, kalkan ve etkinlik uygulama kapalıyken sunucu saatiyle biter; erken talep ve sunucu saatinin ileri ya da geri sıçraması hiçbir şeyi iki kez ödemez. İstemci saati hiçbir şeye karışmaz.
 - ✅ Ağ (`9d27726`, `NetworkResilienceTests`): gerçek ağ geçidi üzerinden kopan bağlantı, yeniden bağlanınca tekrar gönderilen komut, zaman aşımı sonrası çift zarf, eski ve yeni soketten aynı komut. Oyuncu hiçbir şeyi iki kez ödemez.
-- ⬜ Mobil: düşük bellek, eski cihaz, arka plan/ön plan geçişi. Kritik çökme ve UI taşması yok.
+- 🟡 Mobil: ✅ arka plan/ön plan geçişi (`cf88c6c`, `AppResumePolicy` + `AppResumeTests`): ≥20 sn uzak kalınca soket yeniden kurulur ve taze anlık görüntü gelir, ≥30 dk sonra manifest (güncelleme/bakım) yeniden denetlenir, odak kaybında istemci hata kayıtları gönderilir · ⬜ düşük bellek ve eski cihazda telefon denemesi (0.9.12 ile) · ⬜ kritik çökme ve UI taşması kontrolü
 - 🟡 Hata ve çökme izleme, temel analitik: 🟡 istemci hata izleme (`POST /api/v1/telemetry/client-log` → Postgres, Overseer "İstemci Hataları" sayfası; Unity `ClientLogger` 60 sn/10 kayıt flush, kuyruk ≤100; sunucu tarafı canlıda, istemci kısmı 0.9.12 ile gelecek) · ✅ oturum hunisi (`onboarding_events` + Overseer "İlk Oturum Hunisi") · ✅ ekonomi akışı panosu (`hadal.economy_events` + Overseer "Ekonomi Akış" sayfası, runbook §14.8; canlıda; tam suite 484/484).
 - 🟡 Operasyon (el kitabı: `docs/HADAL_SERVER_INFRASTRUCTURE.md` §14):
   - ✅ yedekten geri yükleme provası (`a803c24`, 29.10.2026 denendi: `server/tests/run-restore-drill.sh`)
