@@ -1,0 +1,23 @@
+{
+  "_comment": "Raw phone captures go in docs/store/google-play/raw/<file>. Order here is the order on the store page.",
+  "shots": [
+    { "file": "01-base.png",
+      "en": ["Build humanity's", "last domes"],
+      "tr": ["İnsanlığın son", "kubbelerini kur"] },
+    { "file": "02-oxygen.png",
+      "en": ["Keep the oxygen", "flowing"],
+      "tr": ["Oksijeni", "tükendirme"] },
+    { "file": "03-world.png",
+      "en": ["Claim the abyss", "with your alliance"],
+      "tr": ["Uçurumu ittifakınla", "sahiplen"] },
+    { "file": "04-heroes.png",
+      "en": ["Wake heroes", "from Cryo-Pods"],
+      "tr": ["Kahramanları Kriyo-", "Kapsüllerden uyandır"] },
+    { "file": "05-battle.png",
+      "en": ["Defend your base,", "strike back"],
+      "tr": ["Üssünü savun,", "karşılık ver"] },
+    { "file": "06-events.png",
+      "en": ["Weekly alliance", "events"],
+      "tr": ["Haftalık ittifak", "etkinlikleri"] }
+  ]
+}
