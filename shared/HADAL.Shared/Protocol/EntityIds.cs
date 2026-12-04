@@ -68,6 +68,9 @@ namespace HADAL.Shared.Protocol
         /// <summary>Depth Map progress (<c>ExpeditionStateDto</c>).</summary>
         public const string Expedition = Base + "expedition";
 
+        /// <summary>The sonar dive run (<c>DiveRunDto</c>, docs/43).</summary>
+        public const string DiveRun = Base + "diverun";
+
         /// <summary>Prefix of one dive result (<c>DiveReportDto</c>), followed by the command id.</summary>
         public const string DiveReport = Base + "dive:";
 

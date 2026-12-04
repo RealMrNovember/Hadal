@@ -197,6 +197,12 @@ namespace Hadal.Game
         /// <summary>Depth Map stages cleared in order (docs/rehber 08 §5).</summary>
         public int ExpeditionCleared { get; set; }
 
+        /// <summary>The sonar dive under way, or the last one that ended (docs/43); null before the first dive.</summary>
+        public DiveRun? Dive { get; set; }
+
+        /// <summary>The descent (chapter 0) has paid its one-time cargo.</summary>
+        public bool DescentRewarded { get; set; }
+
         /// <summary>The first-session guide (docs/34): where the player stands, the next step and when it started.</summary>
         public OnboardingStatus OnboardingStatus { get; set; }
         public int OnboardingIndex { get; set; }

@@ -12,6 +12,7 @@
 #   unity.sh account-e2e   account UI flow (protect, sign in elsewhere) vs a throwaway in-memory gateway
 #   unity.sh android       development APK in artifacts/build/ (needs the android editor image)
 #   unity.sh play-key      one-time: create the Google Play upload key in the hadal_play_signing volume
+#   unity.sh linux         Linux development player for headless playtests in artifacts/build/linux/
 #   unity.sh play          Google Play AAB (upload-key signed, target API 36, no OTA) in artifacts/build/
 #   unity.sh shell         bash inside the editor container
 #
@@ -181,6 +182,14 @@ case "${1:-}" in
     # Development APK → artifacts/build/hadal-dev.apk (debug-signed, sideload only).
     UNITY_MODULE=android "$0" exec Hadal.EditorTools.HadalBuild.BuildAndroidDev
     ls -la "${ARTIFACTS}/build/" 2>/dev/null
+    ;;
+  linux)
+    # Linux development player for playtesting on a headless box → artifacts/build/linux/hadal.x86_64
+    TARGET=(-buildTarget Linux64)
+    run unity-editor -batchmode -nographics -quit -projectPath /project "${TARGET[@]}" \
+      -executeMethod Hadal.EditorTools.HadalBuild.BuildLinuxPlaytest -logFile /project/artifacts/exec.log \
+      || { grep -E "error CS|Exception|executeMethod" "${ARTIFACTS}/exec.log" | head -30; exit 1; }
+    grep -E "^\[Hadal\]" "${ARTIFACTS}/exec.log" || true
     ;;
   play-key)
     # Google Play upload key (Play App Signing holds the app signing key). Lives only in the hadal_play_signing

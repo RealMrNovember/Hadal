@@ -55,11 +55,25 @@ namespace Hadal.Core.StateSync
 
         public bool TryTakeDiveReport(out DiveReportDto report) => _diveReports.TryDequeue(out report);
 
+        /// <summary>The sonar dive (docs/43); null until the server sent one.</summary>
+        public DiveRunDto DiveRun { get; private set; }
+
+        /// <summary>Bumps on every dive update.</summary>
+        public int DiveVersion { get; private set; }
+
+        public void ApplyDiveRun(DiveRunDto run)
+        {
+            DiveRun = run;
+            DiveVersion++;
+        }
+
         private void ResetIncome()
         {
             Marches = null;
             Army = null;
             Expedition = null;
+            DiveRun = null;
+            DiveVersion++;
             _diveReports.Clear();
             IncomeVersion++;
         }

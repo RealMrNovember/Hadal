@@ -146,6 +146,7 @@ namespace Hadal.Core.Network
                 MarchGatherCommand => CommandType.MarchGather,
                 RecallMarchCommand => CommandType.RecallMarch,
                 DiveStageCommand => CommandType.DiveStage,
+                DiveCommand => CommandType.Dive,
                 SetMemberRankCommand => CommandType.SetMemberRank,
                 TransferLeadershipCommand => CommandType.TransferLeadership,
                 SetAllianceSettingsCommand => CommandType.SetAllianceSettings,

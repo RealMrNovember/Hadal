@@ -202,6 +202,13 @@ namespace Hadal.Core.StateSync
                 return true;
             }
 
+            if (id == EntityIds.DiveRun)
+            {
+                if (TryDeserializePayload(change.Payload, serialization, out DiveRunDto run))
+                    view.ApplyDiveRun(run);
+                return true;
+            }
+
             if (id.StartsWith(EntityIds.DiveReport, StringComparison.Ordinal))
             {
                 if (TryDeserializePayload(change.Payload, serialization, out DiveReportDto dive))

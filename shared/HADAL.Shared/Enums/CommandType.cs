@@ -87,5 +87,6 @@ namespace HADAL.Shared.Enums
         [ProtoEnum] MoveBuilding = 79,
         [ProtoEnum] LureTrap = 80,
         [ProtoEnum] AbyssSiege = 81,
+        [ProtoEnum] Dive = 82,
     }
 }

@@ -93,6 +93,65 @@ namespace Hadal.EditorTools
             }
         }
 
+        /// <summary>
+        /// Desktop players for playtesting (Mono, development build, windowed 540x1200 like a phone): Linux for the
+        /// headless test box (Xvfb on DL380, unity.sh playtest), Windows for a PC. Development builds honour
+        /// HADAL_GATEWAY_URL, HADAL_AUTH_PROFILE and HADAL_FRESH_ACCOUNT, so they can point at a test server.
+        /// Not for distribution.
+        /// </summary>
+        [MenuItem("Hadal/Build/Linux (Playtest)")]
+        public static void BuildLinuxPlaytest() =>
+            BuildPlaytest(BuildTarget.StandaloneLinux64, Path.Combine(OutputDirectory, "linux", "hadal.x86_64"));
+
+        [MenuItem("Hadal/Build/Windows (Playtest)")]
+        public static void BuildWindowsPlaytest() =>
+            BuildPlaytest(BuildTarget.StandaloneWindows64, Path.Combine(OutputDirectory, "win", "HADAL.exe"));
+
+        private static void BuildPlaytest(BuildTarget target, string output)
+        {
+            var standalone = UnityEditor.Build.NamedBuildTarget.Standalone;
+            // These are shared player settings: put them back afterwards so a later Android build (and the
+            // committed ProjectSettings.asset) never inherits a windowed, run-in-background desktop setup.
+            var saved = (PlayerSettings.GetScriptingBackend(standalone), PlayerSettings.fullScreenMode, PlayerSettings.defaultScreenWidth,
+                PlayerSettings.defaultScreenHeight, PlayerSettings.resizableWindow, PlayerSettings.runInBackground);
+            try
+            {
+                BuildPlaytestWith(target, output, standalone);
+            }
+            finally
+            {
+                PlayerSettings.SetScriptingBackend(standalone, saved.Item1);
+                (PlayerSettings.fullScreenMode, PlayerSettings.defaultScreenWidth, PlayerSettings.defaultScreenHeight) = (saved.Item2, saved.Item3, saved.Item4);
+                (PlayerSettings.resizableWindow, PlayerSettings.runInBackground) = (saved.Item5, saved.Item6);
+                AssetDatabase.SaveAssets();
+            }
+        }
+
+        private static void BuildPlaytestWith(BuildTarget target, string output, UnityEditor.Build.NamedBuildTarget standalone)
+        {
+            PlayerSettings.SetScriptingBackend(standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = 540;
+            PlayerSettings.defaultScreenHeight = 1200;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.runInBackground = true;
+            PlayerSettings.productName = "HADAL";
+
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = output,
+                target = target,
+                options = BuildOptions.Development
+            });
+            var summary = report.summary;
+            Debug.Log($"[Hadal] {target} build {summary.result}: {output} ({summary.totalErrors} errors, {summary.totalTime:mm\\:ss})");
+            if (summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException($"{target} build {summary.result}");
+        }
+
         private static void Build(string output, bool appBundle, string[] extraDefines)
         {
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, ApplicationId);

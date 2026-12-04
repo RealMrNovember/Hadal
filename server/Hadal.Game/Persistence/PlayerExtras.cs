@@ -75,8 +75,23 @@ namespace Hadal.Game.Persistence
 
         private sealed record DeviceDoc(string DeviceId, string Token, string? Platform, DateTimeOffset UpdatedAt);
 
+        /// <summary>The sonar dive (docs/43): the run under way or the last one, and the descent's one-time pay.</summary>
+        private sealed partial record Doc
+        {
+            public DiveDoc? Dive { get; init; }
+            public bool DescentRewarded { get; init; }
+        }
+
+        private sealed record DiveDoc(bool Active, int Chapter, int Seed, int Node, int Hull, int Pings, List<int>? Revealed, bool Pending,
+            Dictionary<string, long>? Cargo, bool Rewarded, string? EndReason, int Step);
+
         private static string Serialize(PlayerState state, Doc doc) => JsonSerializer.Serialize(doc with
         {
+            Dive = state.Dive is { } d
+                ? new DiveDoc(d.Active, d.Chapter, d.Seed, d.Node, d.Hull, d.Pings, d.Revealed.ToList(), d.Pending,
+                    d.Cargo.ToDictionary(p => p.Key.ToString(), p => p.Value), d.Rewarded, d.EndReason, d.Step)
+                : null,
+            DescentRewarded = state.DescentRewarded,
             Mail = new MailDoc(state.MailDay, state.MailsSent, state.MailSent.ToDictionary(p => p.Key.ToString(), p => p.Value)),
             Commands = state.RecentCommands.Count == 0 ? null
                 : state.RecentCommands.Select(c => new CommandDoc(c.Id, c.Result is { } r ? (int)r : null, c.Reason)).ToList(),
@@ -235,6 +250,19 @@ namespace Hadal.Game.Persistence
             }
 
             state.ExpeditionCleared = doc.ExpeditionCleared;
+            state.DescentRewarded = doc.DescentRewarded;
+            if (doc.Dive is { } dive)
+            {
+                state.Dive = new DiveRun
+                {
+                    Active = dive.Active, Chapter = dive.Chapter, Seed = dive.Seed, Node = dive.Node, Hull = dive.Hull, Pings = dive.Pings,
+                    Pending = dive.Pending, Rewarded = dive.Rewarded, EndReason = dive.EndReason ?? string.Empty, Step = dive.Step
+                };
+                state.Dive.Revealed.UnionWith(dive.Revealed ?? new List<int>());
+                foreach (var pair in dive.Cargo ?? new Dictionary<string, long>())
+                    if (Enum.TryParse<ResourceType>(pair.Key, out var resource))
+                        state.Dive.Cargo[resource] = pair.Value;
+            }
             state.AvatarId = doc.Avatar ?? string.Empty;
             foreach (var pair in doc.Troops ?? new Dictionary<string, long>())
                 state.Troops[pair.Key] = pair.Value;

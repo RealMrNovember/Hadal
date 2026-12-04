@@ -24,8 +24,12 @@ namespace Hadal.UI
         }
 
         private string ExpeditionKey() =>
-            $"{View.IncomeVersion}|{_chapter}|{ReactorLevel()}|{(Wallet().TryGetValue(ResourceType.Oxygen, out var o2) ? o2 / 50 : 0)}";
+            $"{View.IncomeVersion}|{View.DiveVersion}|{ReactorLevel()}|{(Wallet().TryGetValue(ResourceType.Oxygen, out var o2) ? o2 / 50 : 0)}";
 
+        /// <summary>
+        /// The Depth Map (docs/43): a run under way on top, then the descent, then the chapters. Each open chapter dives as
+        /// a sonar route of ten rows; the deepest row reached so far shows as the chapter's progress.
+        /// </summary>
         private void RenderExpedition()
         {
             BeginPage();
@@ -33,9 +37,7 @@ namespace Hadal.UI
             var state = View.Expedition ?? new ExpeditionStateDto { DailyRewarded = expedition.dailyRewarded };
             var reactor = ReactorLevel();
             var oxygen = Wallet().TryGetValue(ResourceType.Oxygen, out var o2) ? o2 : 0;
-            var current = Math.Min(state.Cleared / Math.Max(1, expedition.stages) + 1, expedition.chapters.Length);
-            if (_chapter <= 0)
-                _chapter = Math.Max(1, current);
+            var run = View.DiveRun;
 
             _title.text = Loc.T("exp.title");
             BarChips(new[]
@@ -45,76 +47,65 @@ namespace Hadal.UI
                 ("event_gift", (Func<string>)(() => $"{Math.Max(0, state.DailyRewarded - state.RewardedToday)}/{state.DailyRewarded}"))
             });
 
-            if (expedition.chapters.Length == 0)
+            if (run is { Active: true })
             {
-                NoteRow(Loc.T("exp.none"));
-                return;
+                var resume = UiFrames.Plate(_list, UiFrames.Highlight).Row(150);
+                var where = run.Chapter <= 0 ? Loc.T("dive.descent") : Loc.F("exp.chapter", run.Chapter, ChapterTitle(run.Chapter));
+                UiKit.Label("Name", resume.transform, Loc.T("dive.resume.title"), UiKit.TypeScale.Body + 2, UiFrames.Ink, TextAnchor.MiddleLeft, FontStyle.Bold)
+                    .rectTransform.Place(0.04f, 0.5f, 0.7f, 0.94f);
+                UiKit.Label("Status", resume.transform, $"{where} · {Loc.F("dive.hull", run.Hull, Math.Max(1, run.HullMax))}", UiKit.TypeScale.Caption + 2,
+                    UiFrames.InkSoft, TextAnchor.MiddleLeft).rectTransform.Place(0.04f, 0.08f, 0.7f, 0.5f);
+                var go = UiKit.Button("Resume", resume.transform, Loc.T("dive.resume"), () => SonarDiveView.Show(_stateSync, _commands, run.Chapter),
+                    UiKit.Gold, UiKit.TypeScale.Body);
+                ((RectTransform)go.transform).Place(0.72f, 0.16f, 0.97f, 0.84f);
+            }
+
+            // The descent: free, once rewarded, open from the first day.
+            {
+                var row = UiFrames.Plate(_list, UiFrames.Card).Row(150);
+                UiKit.Label("Name", row.transform, Loc.T("dive.descent"), UiKit.TypeScale.Body + 2, UiFrames.Ink, TextAnchor.MiddleLeft, FontStyle.Bold)
+                    .rectTransform.Place(0.04f, 0.5f, 0.7f, 0.94f);
+                UiKit.Label("Status", row.transform, Loc.T("dive.descent.hint"), UiKit.TypeScale.Caption + 2, UiFrames.InkSoft, TextAnchor.MiddleLeft)
+                    .rectTransform.Place(0.04f, 0.08f, 0.7f, 0.5f);
+                var dive = UiKit.Button("Dive", row.transform, Loc.T("exp.dive"), () => SonarDiveView.Show(_stateSync, _commands, 0),
+                    run is { Active: true } ? UiKit.Panel : UiKit.Primary, UiKit.TypeScale.Body);
+                dive.interactable = run is not { Active: true };
+                ((RectTransform)dive.transform).Place(0.72f, 0.16f, 0.97f, 0.84f);
             }
 
             foreach (var chapter in expedition.chapters)
             {
-                var open = reactor >= chapter.reactor && chapter.chapter <= current;
                 var done = Mathf.Clamp(state.Cleared - (chapter.chapter - 1) * expedition.stages, 0, expedition.stages);
-                var chosen = chapter.chapter == _chapter;
-                var row = UiFrames.Plate(_list, chosen ? UiFrames.Highlight : UiFrames.Card).Row(150);
-                UiKit.Label("Name", row.transform, Loc.F("exp.chapter", chapter.chapter, Loc.T("exp.ch." + chapter.id)), UiKit.TypeScale.Body + 2,
-                    open ? UiFrames.Ink : UiFrames.InkSoft, TextAnchor.MiddleLeft, FontStyle.Bold).rectTransform.Place(0.04f, 0.5f, 0.78f, 0.94f);
+                var reason = DiveRules.CanStart(expedition, chapter.chapter, state.Cleared, reactor, oxygen);
+                var unlocked = reactor >= chapter.reactor && reason != DiveRejectReason.Locked;
+                var row = UiFrames.Plate(_list, UiFrames.Card).Row(150);
+                UiKit.Label("Name", row.transform, Loc.F("exp.chapter", chapter.chapter, ChapterTitle(chapter.chapter)), UiKit.TypeScale.Body + 2,
+                    unlocked ? UiFrames.Ink : UiFrames.InkSoft, TextAnchor.MiddleLeft, FontStyle.Bold).rectTransform.Place(0.04f, 0.5f, 0.7f, 0.94f);
+                var strong = state.Power >= chapter.powerBoss;
                 var status = reactor < chapter.reactor ? Loc.F("exp.locked.reactor", chapter.reactor)
-                    : !open ? Loc.T("exp.locked")
-                    : Loc.F("exp.progress", done, expedition.stages);
-                UiKit.Label("Status", row.transform, status, UiKit.TypeScale.Caption + 2, done == expedition.stages ? UiFrames.InkGood : !open ? UiFrames.InkBad : UiFrames.InkSoft,
-                    TextAnchor.MiddleLeft).rectTransform.Place(0.04f, 0.08f, 0.78f, 0.5f);
-                if (open)
-                    UiFrames.Progress(row.transform, done, expedition.stages, done == expedition.stages ? "gold" : "green").Place(0.42f, 0.16f, 0.78f, 0.4f);
+                    : !unlocked ? Loc.T("exp.locked")
+                    : $"<color=#{ColorUtility.ToHtmlStringRGB(strong ? UiFrames.InkGood : UiFrames.InkSoft)}>{Loc.F("dive.boss.power", chapter.powerBoss.ToString("N0"))}</color>  " +
+                      Loc.F("exp.oxygen", chapter.oxygen.ToString("N0"));
+                UiKit.Label("Status", row.transform, status, UiKit.TypeScale.Caption + 2, !unlocked ? UiFrames.InkBad : UiFrames.InkSoft,
+                    TextAnchor.MiddleLeft).rectTransform.Place(0.04f, 0.3f, 0.7f, 0.52f);
+                if (unlocked)
+                    UiFrames.Progress(row.transform, done, expedition.stages, done == expedition.stages ? "gold" : "green").Place(0.04f, 0.08f, 0.68f, 0.26f);
 
                 var number = chapter.chapter;
-                var toggle = UiKit.Button("Open", row.transform, chosen ? "▼" : "▶", () =>
-                {
-                    _chapter = number;
-                    Render(force: false);
-                }, open ? UiKit.Primary : UiKit.Panel, UiKit.TypeScale.Body);
-                toggle.interactable = open;
-                ((RectTransform)toggle.transform).Place(0.82f, 0.2f, 0.97f, 0.8f);
-
-                if (chosen && open)
-                    RenderStages(chapter, state, oxygen);
-            }
-        }
-
-        /// <summary>The chosen chapter's stages: name, recommended power (green when the team is strong enough), O₂ and Dive.</summary>
-        private void RenderStages(HADAL.Shared.Catalog.ExpeditionChapterData chapter, ExpeditionStateDto state, long oxygen)
-        {
-            var expedition = _catalog.Expedition;
-            for (var stage = 1; stage <= expedition.stages; stage++)
-            {
-                var index = ExpeditionRules.Index(expedition, chapter.chapter, stage);
-                var cleared = index < state.Cleared;
-                var next = index == state.Cleared;
-                var recommended = ExpeditionRules.RecommendedPower(expedition, chapter, stage);
-                var boss = ExpeditionRules.IsBoss(expedition, stage);
-
-                var row = UiFrames.Plate(_list, next ? UiFrames.Card : UiFrames.CardAlt).Row(130);
-                Hud.HudIcons.Image(row.transform, boss ? "event_war" : cleared ? "g_star" : "nav_world", 0.04f, 0.18f, 0.12f, 0.82f).color =
-                    cleared || next ? Color.white : new Color(1, 1, 1, 0.45f);
-                var name = boss ? Loc.T("exp.boss") : Loc.F("exp.stage", stage);
-                UiKit.Label("Name", row.transform, (cleared ? "✓ " : string.Empty) + name, UiKit.TypeScale.Body,
-                    boss ? UiFrames.InkBad : cleared ? UiFrames.InkGood : UiFrames.Ink, TextAnchor.MiddleLeft, FontStyle.Bold).rectTransform.Place(0.15f, 0.5f, 0.7f, 0.95f);
-                var strong = state.Power >= recommended;
-                var info = $"<color=#{ColorUtility.ToHtmlStringRGB(strong ? UiFrames.InkGood : UiFrames.InkBad)}>{Loc.F("exp.recommended", recommended.ToString("N0"))}</color>   " +
-                           Loc.F("exp.oxygen", chapter.oxygen.ToString("N0"));
-                UiKit.Label("Info", row.transform, info, UiKit.TypeScale.Caption + 2, UiFrames.InkSoft, TextAnchor.MiddleLeft).rectTransform.Place(0.15f, 0.06f, 0.7f, 0.5f);
-
-                var s = stage;
-                var can = (cleared || next) && oxygen >= chapter.oxygen;
-                var button = UiKit.Button("Dive", row.transform, cleared ? Loc.T("exp.replay") : next ? Loc.T("exp.dive") : Loc.T("exp.locked"),
-                    () => Dive(chapter.chapter, s), can ? cleared ? UiKit.Ok : UiKit.Primary : UiKit.Panel, UiKit.TypeScale.Body);
+                var can = unlocked && run is not { Active: true } && oxygen >= chapter.oxygen;
+                var button = UiKit.Button("Dive", row.transform, !unlocked ? Loc.T("exp.locked") : done == expedition.stages ? Loc.T("exp.replay") : Loc.T("exp.dive"),
+                    () => SonarDiveView.Show(_stateSync, _commands, number), can ? done == expedition.stages ? UiKit.Ok : UiKit.Primary : UiKit.Panel,
+                    UiKit.TypeScale.Body);
                 button.interactable = can;
                 ((RectTransform)button.transform).Place(0.72f, 0.16f, 0.97f, 0.84f);
             }
         }
 
-        private void Dive(int chapter, int stage) =>
-            _commands.Dispatch(new DiveStageCommand { CommandId = NewId(), ClientSequence = NextSequence(), Chapter = chapter, Stage = stage });
+        private string ChapterTitle(int chapter)
+        {
+            var data = ExpeditionRules.Chapter(_catalog.Expedition, chapter);
+            return data == null ? string.Empty : Loc.T("exp.ch." + data.id);
+        }
 
         /// <summary>The dive's outcome: a Victory or Defeat banner, the numbers, a hint, the rewards as tiles, and Done.</summary>
         private void RenderDiveResult()

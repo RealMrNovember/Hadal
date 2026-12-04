@@ -252,6 +252,10 @@ namespace Hadal.Game
                         DiveStage(dive!, now);
                         break;
 
+                    case CommandType.Dive when TryDeserialize(envelope.Payload, out DiveCommand? sonarDive):
+                        Dive(sonarDive!, now);
+                        break;
+
                     case CommandType.RepairEmergency when TryDeserialize(envelope.Payload, out RepairEmergencyCommand? repair):
                         RepairEmergency(repair!, now);
                         break;
@@ -270,7 +274,7 @@ namespace Hadal.Game
                             or CommandType.BoostBuilding or CommandType.Overdrive or CommandType.StartSalvage or CommandType.ExecuteGacha
                             or CommandType.LevelUpHero or CommandType.PromoteHero or CommandType.AssignHero
                             or CommandType.ClaimQuest or CommandType.ClaimDailyChest or CommandType.OpenItem or CommandType.RecruitHero
-                            or CommandType.DiveStage or CommandType.SetProfile or CommandType.TrainTroops or CommandType.CancelTraining
+                            or CommandType.DiveStage or CommandType.Dive or CommandType.SetProfile or CommandType.TrainTroops or CommandType.CancelTraining
                             or CommandType.HealTroops or CommandType.CancelHeal or CommandType.UseSpeedup
                             or CommandType.ClaimVipLogin or CommandType.ClaimVipChest or CommandType.RepairEmergency
                             or CommandType.SetNotificationPrefs or CommandType.RegisterPushToken;
