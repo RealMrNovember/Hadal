@@ -156,6 +156,9 @@ namespace Hadal.EditorTools
         {
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, ApplicationId);
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+            // Google Play requires API 36 (Android 16) for new apps and updates since 31 Aug 2026. Set it explicitly:
+            // "automatic" means the highest SDK the editor image ships, which silently changes with the image.
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
             // IL2CPP + ARM64: current phones (e.g. Dimensity 8400 / Poco X7 Pro, Pixel 7+) have dropped
             // 32-bit support, Mono cannot target ARM64, and Google Play requires 64-bit anyway.
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
