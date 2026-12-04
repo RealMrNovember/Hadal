@@ -2,6 +2,20 @@
 
 **Date:** 2026-12-05 · Inputs: `PLAYABLE_RELEASE_AUDIT.md`, `RELEASE_BLOCKERS.md`, `GOOGLE_PLAY_CHECKLIST.md`
 
+## Status after the release execution pass (2026-12-05)
+
+| Item | Status |
+|---|---|
+| Sonar dive shipped and hardened (bounds, vents, resume, repeat) | Done, tested |
+| Map 3D taps, bag bar overflow, dive safe area | Done, tested (safe area not seen on a notch) |
+| Guide 1–15 runtime pass | 1–14 played; step 6 blocker fixed; 15 by test |
+| One-tap upgrade in the guide | Open (two confirmations remain; not a blocker) |
+| Unity upgrade, target API 36, verified AAB | Done (6000.0.85f2) |
+| Alliance hijack, HUD chat exception | Found in playtest, fixed, tested |
+| Store screenshots, Play Console setup | Open (owner) |
+| Load test, Redis removal, restore drill, rate limits, retention | Open (Milestone 3) |
+| Internal track upload, tester page, device pass | Open (owner upload; device plan written) |
+
 Principle: finish and verify what exists. No new buildings, heroes or events until the core loop is stable. Production data is never reset.
 
 ## Milestone 1 — Core loop polish (0.9.13, sideload + test server)

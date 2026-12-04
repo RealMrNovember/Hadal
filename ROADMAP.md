@@ -15,7 +15,7 @@ Durum işaretleri: ✅ tamam · 🟡 devam ediyor · ⬜ başlanmadı
 
 ---
 
-## Oynanabilir sürüm durumu (2026-12-05 denetimi)
+## Oynanabilir sürüm durumu (2026-12-05, sürüm yürütmesi sonrası)
 
 Ayrıntı ve kanıt: [`PLAYABLE_RELEASE_AUDIT.md`](PLAYABLE_RELEASE_AUDIT.md) · engeller: [`RELEASE_BLOCKERS.md`](RELEASE_BLOCKERS.md) · Play listesi: [`GOOGLE_PLAY_CHECKLIST.md`](GOOGLE_PLAY_CHECKLIST.md) · plan: [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md)
 
@@ -24,15 +24,16 @@ Durum sözcükleri: **Doğrulandı** (kod + test + çalışan istemcide görüld
 | Oyuncu yolculuğu | Durum |
 |---|---|
 | Hesap ve giriş · kalıcılık · yeniden bağlanma | Doğrulandı |
-| Rehber (1–3. adım çalışırken, 4–15 testle) | Doğrulandı / Eksik |
+| Rehber (1–14 çalışırken; 6. adım takılması düzeltildi; 15 testle) | Doğrulandı |
 | Üs, inşaat ve yükseltme, kaynak üretimi | Doğrulandı |
 | Kahramanlar | Doğrulandı |
-| Askerler, araştırma, ittifaklar | Uygulandı |
-| Dünya haritası | Doğrulandı (3D nesneler yalnız etiketten dokunuluyor) |
-| PvE: sonar dalışı (docs/43, yeni) | Doğrulandı (denge ilk tahmin) |
+| İttifaka katılma ve iki hesapla sohbet | Doğrulandı (katılan üyenin hemen lider olması açığı kapatıldı) |
+| Askerler, araştırma, PvP | Uygulandı |
+| Dünya haritası (3D nesnelere dokunma eklendi) | Doğrulandı |
+| PvE: ilk yaratık, toplama, sonar dalışı | Doğrulandı |
 | Yük testi | Eksik (araç yok) |
-| Hedef API 36 (Unity ≥ 6000.0.46f1) | Engelli |
-| Play Console kaydı, Data Safety, ekran görüntüleri | Engelli (yapımcı) / Eksik |
+| Unity 6000.0.85f2, hedef API 36, imzalı 0.9.13 AAB | Doğrulandı (fiziksel cihaz testi yapılmadı) |
+| Play Console kaydı, Data Safety, ekran görüntüleri | Engelli (sahip) / Eksik |
 
 ---
 
