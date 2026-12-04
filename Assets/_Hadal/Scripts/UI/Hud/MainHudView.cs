@@ -651,7 +651,9 @@ namespace Hadal.UI.Hud
             if (line.IsSystem)
             {
                 var bar = line.Text.IndexOf('|');
-                return "<color=#FFB74D>· " + (bar < 0 ? Loc.T("chat." + line.Text) : Loc.F("chat." + line.Text.Substring(0, bar), line.Text.Substring(bar + 1))) + "</color>";
+                // Same as the chat page: "key|a|b" carries one argument per field (a leader change has two names).
+                return "<color=#FFB74D>· " + (bar < 0 ? Loc.T("chat." + line.Text)
+                    : Loc.F("chat." + line.Text.Substring(0, bar), SocialView.SystemArgs(line.Text.Substring(bar + 1)))) + "</color>";
             }
 
             var tag = string.IsNullOrEmpty(line.AllianceTag) ? string.Empty : $"[{line.AllianceTag}]";

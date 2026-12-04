@@ -105,6 +105,13 @@ namespace HADAL.Shared.Simulation
         /// <summary>An heir must have been online within this many days.</summary>
         public const int ActiveHeirDays = 3;
 
+        /// <summary>
+        /// Days a member must have belonged to the alliance before a leader's seat can pass to them. Without it a diver
+        /// could join an alliance whose leader and officers were away and be its leader the same minute (seen on the
+        /// test box on 2026-12-05).
+        /// </summary>
+        public const int HeirMinMemberDays = 7;
+
         /// <summary>Whether <paramref name="rank"/> with duty <paramref name="role"/> holds <paramref name="duty"/>'s rights.</summary>
         public static bool HasDuty(int rank, string? role, string duty) => rank == Leader || (rank == Officer && role == duty);
 

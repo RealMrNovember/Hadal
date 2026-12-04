@@ -88,12 +88,26 @@ namespace Hadal.UI
             layout.spacing = 8f;
             layout.childControlWidth = layout.childControlHeight = true;
             layout.childForceExpandWidth = layout.childForceExpandHeight = false;
-            var width = chips.Length >= 3 ? button != null ? 108f : 124f : 150f;
+            // Share the bar's right side instead of fixed widths: three chips and a button overflowed on 9:20 phones.
+            Canvas.ForceUpdateCanvases();
+            var width = ChipWidth(((RectTransform)right).rect.width, chips.Length, button != null, layout.padding.horizontal, layout.spacing);
             foreach (var (icon, value) in chips)
                 UiFrames.Chip(row, icon, value, width);
             if (button != null)
                 UiFrames.BarButton(row, buttonIcon, button);
             return row;
+        }
+
+        /// <summary>Width of each bar chip so the chips and the optional 70-unit button fit <paramref name="available"/>.</summary>
+        public static float ChipWidth(float available, int chips, bool button, float padding, float spacing)
+        {
+            if (chips <= 0)
+                return 150f;
+            if (available <= 1f)
+                available = 400f; // not laid out yet: the bar's right side on a 9:16 reference screen
+            var gaps = spacing * (chips - 1 + (button ? 1 : 0));
+            var free = available - padding - gaps - (button ? 70f : 0f);
+            return Mathf.Clamp(free / chips, 84f, 150f);
         }
 
         private Func<string> WalletChip(ResourceType type) => () =>

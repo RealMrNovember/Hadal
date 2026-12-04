@@ -97,7 +97,19 @@ namespace Hadal.UI
             if (!_strings.TryGetValue(key, out var value) && !_fallback.TryGetValue(key, out value))
                 return key;
 
-            var text = string.Format(value, args);
+            string text;
+            try
+            {
+                text = string.Format(value, args);
+            }
+            catch (FormatException)
+            {
+                // A string asking for more arguments than it got must not break the screen that shows it (an
+                // exception here stopped the HUD's chat line from refreshing every frame).
+                Debug.LogWarning($"[Loc] '{key}' expects more arguments than {args?.Length ?? 0}");
+                text = value;
+            }
+
             return IsRightToLeft ? ArabicText.Shape(text) : text;
         }
 

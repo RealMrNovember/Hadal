@@ -73,6 +73,9 @@ namespace HADAL.Shared.Simulation
 
         public SonarNode? Node(int id)
         {
+            // Ids come from commands: a negative id would otherwise give row 0 and a negative index.
+            if (id < 0)
+                return null;
             var row = RowOf(id);
             var index = id % 10;
             return row >= 0 && row < Rows.Length && index < Rows[row].Length ? Rows[row][index] : null;
@@ -92,6 +95,7 @@ namespace HADAL.Shared.Simulation
 
             var pool = Species[Math.Max(0, Math.Min(chapter, Species.Length - 1))];
             var ventPlaced = false;
+            var ventAbove = false;
             for (var row = 1; row <= depth; row++)
             {
                 var last = row == depth;
@@ -106,7 +110,8 @@ namespace HADAL.Shared.Simulation
                 }
 
                 if (!last)
-                    Balance(chapter, row, depth, nodes, ref rng, ref ventPlaced);
+                    Balance(chapter, row, depth, nodes, ref rng, ref ventPlaced, ventAbove);
+                ventAbove = nodes.Any(n => n.Kind == SonarNodeKind.Vent);
 
                 foreach (var n in nodes)
                 {
@@ -149,14 +154,15 @@ namespace HADAL.Shared.Simulation
         }
 
         /// <summary>
-        /// Keeps a chapter readable: every campaign row has a fight, at most one vent a row, and one vent somewhere in the
+        /// Keeps a chapter readable: every campaign row has a fight, at most one vent a row, never vents on two rows in a
+        /// row (a vent chain repaired the hull twice for free in the 2026-12-05 playtest), and one vent somewhere in the
         /// lower half so the boss is always reachable with a repaired hull.
         /// </summary>
-        private static void Balance(int chapter, int row, int depth, SonarNode[] nodes, ref SplitMix rng, ref bool ventPlaced)
+        private static void Balance(int chapter, int row, int depth, SonarNode[] nodes, ref SplitMix rng, ref bool ventPlaced, bool ventAbove)
         {
-            var vents = nodes.Where(n => n.Kind == SonarNodeKind.Vent).Skip(1).ToList();
+            var vents = nodes.Where(n => n.Kind == SonarNodeKind.Vent).Skip(ventAbove ? 0 : 1).ToList();
             foreach (var n in vents)
-                n.Kind = chapter <= 0 ? SonarNodeKind.Encounter : SonarNodeKind.Battle;
+                n.Kind = chapter <= 0 ? SonarNodeKind.Encounter : ventAbove ? SonarNodeKind.Wreck : SonarNodeKind.Battle;
             if (chapter > 0 && !nodes.Any(n => n.Kind is SonarNodeKind.Battle or SonarNodeKind.Elite))
             {
                 var others = nodes.Where(n => n.Kind != SonarNodeKind.Vent).ToArray();

@@ -55,6 +55,7 @@ namespace Hadal.UI
         private Vector3 _lastPointer;
         private bool _dragging;
         private bool _gestureOnUi;
+        private bool _pinched;
         private float _lastPinch;
         private Vector2 _downAt;
 
@@ -577,6 +578,15 @@ namespace Hadal.UI
                 _gestureOnUi = PointerOverUi();
                 _downAt = Input.mousePosition;
             }
+
+            // A short tap on open map hits the 3D object under the finger (WorldMapView.Tap.cs); pans and pinches never do.
+            var up = Input.GetMouseButtonUp(0) || (Input.touchCount == 1 && Input.GetTouch(0).phase == TouchPhase.Ended);
+            if (up && !_gestureOnUi && !_pinched && _popup == null && IsTap(_downAt, Input.mousePosition, Screen.height))
+                TapWorld(Input.mousePosition);
+            if (down)
+                _pinched = false;
+            if (Input.touchCount >= 2)
+                _pinched = true;
 
             if (Input.touchCount == 0 && !Input.GetMouseButton(0))
             {

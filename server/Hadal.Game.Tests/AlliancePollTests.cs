@@ -443,5 +443,28 @@ namespace Hadal.Game.Tests
             Assert.Equal("loc:mail.alliance.leader.title", mail.Title);
             Assert.StartsWith("loc:mail.alliance.leader.body|", mail.Body);
         }
+
+        [Fact]
+        public async Task A_diver_who_just_joined_cannot_inherit_an_abandoned_alliance()
+        {
+            var (leader, m, allianceId) = await Alliance("aban", 1);
+            await _world.DisconnectAsync(m[0].S, m[0].C, default);
+            await _world.DisconnectAsync(leader.S, leader.C, default);
+            _clock.Advance(TimeSpan.FromDays(AlliancePermissions.InactiveLeaderDays + 1));
+            _world.Tick();
+
+            // A newcomer joins the leaderless alliance and stays online: no seat for them on day one.
+            var newcomer = await Connect(_world, "aban-new");
+            Send(newcomer, new JoinAllianceCommand { CommandId = Id(), AllianceId = allianceId }, CommandType.JoinAlliance);
+            Assert.Null(Refusal(newcomer));
+            _clock.Advance(TimeSpan.FromHours(1));
+            _world.Tick();
+            Assert.Equal(leader.S.PublicId, Mine(newcomer).LeaderId);
+
+            // A week of membership later they may take over.
+            _clock.Advance(TimeSpan.FromDays(AlliancePermissions.HeirMinMemberDays));
+            _world.Tick();
+            Assert.Equal(newcomer.S.PublicId, Mine(newcomer).LeaderId);
+        }
     }
 }

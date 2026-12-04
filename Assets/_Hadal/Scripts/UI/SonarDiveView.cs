@@ -124,17 +124,20 @@ namespace Hadal.UI
             _root = UiKit.Rect("Root", _canvas.transform).Place(0, 0, 1, 1);
             var bg = _root.gameObject.AddComponent<Image>();
             bg.color = Scope;
+            // Everything but the scope's background stays clear of notches and the gesture bar.
+            var safe = UiKit.Rect("Safe", _root).Place(0, 0, 1, 1);
+            safe.gameObject.AddComponent<Hud.SafeArea>();
 
             // Scope grid: faint vertical bearings and a soft vignette band at the top.
             for (var i = 1; i < 6; i++)
             {
-                var line = UiKit.Rect("Bearing", _root).Place(i / 6f, 0.2f, i / 6f, 0.87f);
+                var line = UiKit.Rect("Bearing", safe).Place(i / 6f, 0.2f, i / 6f, 0.87f);
                 line.sizeDelta = new Vector2(2, 0);
                 line.gameObject.AddComponent<Image>().color = Grid;
             }
 
             // Top bar: chapter, close, hull, pings, cargo.
-            var top = UiKit.Rect("Top", _root).Place(0, 0.87f, 1, 1);
+            var top = UiKit.Rect("Top", safe).Place(0, 0.87f, 1, 1);
             top.gameObject.AddComponent<Image>().color = new Color(0, 0.03f, 0.035f, 0.95f);
             _title = UiKit.Label("Title", top, string.Empty, UiKit.TypeScale.Title, Phosphor, TextAnchor.MiddleLeft, FontStyle.Bold);
             _title.rectTransform.Place(0.04f, 0.58f, 0.8f, 0.95f);
@@ -158,11 +161,11 @@ namespace Hadal.UI
             _depthText = UiKit.Label("Depth", top, string.Empty, UiKit.TypeScale.Caption + 4, Dim, TextAnchor.MiddleRight);
             _depthText.rectTransform.Place(0.62f, 0.04f, 0.97f, 0.32f);
 
-            _chartArea = UiKit.Rect("Chart", _root).Place(0.03f, 0.215f, 0.97f, 0.86f);
+            _chartArea = UiKit.Rect("Chart", safe).Place(0.03f, 0.215f, 0.97f, 0.86f);
             _lines = UiKit.Rect("Lines", _chartArea).Place(0, 0, 1, 1);
             _nodeLayer = UiKit.Rect("Nodes", _chartArea).Place(0, 0, 1, 1);
 
-            _card = UiKit.Rect("Card", _root).Place(0.02f, 0.01f, 0.98f, 0.205f);
+            _card = UiKit.Rect("Card", safe).Place(0.02f, 0.01f, 0.98f, 0.205f);
             var card = _card.gameObject.AddComponent<Image>();
             card.sprite = UiKit.Rounded;
             card.type = Image.Type.Sliced;

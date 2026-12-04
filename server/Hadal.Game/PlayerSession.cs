@@ -659,6 +659,7 @@ namespace Hadal.Game
             Spend("unlock", unlock.Cost, now);
             _state.UnlockedRings = command.Ring;
             _state.IsDirty = true;
+            _questsDirty = true; // "rings" quests and the guide's ring step count open rings
 
             SendDelta(now, new List<EntityChangeDto>
             {

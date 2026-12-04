@@ -329,10 +329,12 @@ namespace Hadal.Game.Social
                 return;
 
             var active = TimeSpan.FromDays(AlliancePermissions.ActiveHeirDays);
+            var tenure = TimeSpan.FromDays(AlliancePermissions.HeirMinMemberDays);
             var heirId = AlliancePermissions.InactiveLeaderHeir(alliance.Members.Select(m =>
             {
                 var online = _online.TryGetValue(m.PlayerId, out var s);
-                return (m.PlayerId, m.Rank, online ? s!.Power : m.Power, online || (m.LastSeen is { } last && now - last <= active));
+                var eligible = now - m.JoinedAt >= tenure && (online || (m.LastSeen is { } last && now - last <= active));
+                return (m.PlayerId, m.Rank, online ? s!.Power : m.Power, eligible);
             }).ToList(), leaderId);
             if (heirId == null)
                 return;

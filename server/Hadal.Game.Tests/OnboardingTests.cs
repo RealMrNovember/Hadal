@@ -161,6 +161,9 @@ namespace Hadal.Game.Tests
 
             Send(session, new UnlockRingCommand { CommandId = Id(), ClientSequence = 1, Ring = 2 }, CommandType.UnlockRing);
             Assert.True(LastAck(connection).Result == CommandResultCode.Accepted, LastAck(connection).Reason);
+            // The client must see the step done straight away (2026-12-05 playtest: the guide stayed on "Go" at 1/2).
+            var guide = Quests(connection).Guide!;
+            Assert.Equal(("ob_ring2", 2L, 2L), (guide.Id, guide.Progress, guide.Target));
             ClaimOk(session, connection, "ob_ring2");
 
             Build(session, connection, "drone_factory");

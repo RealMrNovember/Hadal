@@ -88,6 +88,9 @@ namespace Hadal.Game.Tests
                     if (row < chart.Depth)
                         Assert.All(nodes, n => Assert.NotEmpty(n.Next));
                     Assert.True(nodes.Count(n => n.Kind == SonarNodeKind.Vent) <= 1);
+                    if (row >= 2)
+                        Assert.False(nodes.Any(n => n.Kind == SonarNodeKind.Vent) && chart.Rows[row - 1].Any(n => n.Kind == SonarNodeKind.Vent),
+                            $"chapter {chapter} seed {seed}: vents on rows {row - 1} and {row}");
                     if (chapter > 0 && row < chart.Depth)
                         Assert.Contains(nodes, n => n.Kind is SonarNodeKind.Battle or SonarNodeKind.Elite);
                 }
@@ -262,5 +265,78 @@ namespace Hadal.Game.Tests
             Assert.Equal(a.Revealed.OrderBy(i => i), b.Revealed.OrderBy(i => i));
             Assert.Equal(a.Cargo, b.Cargo);
         }
+
+        [Fact]
+        public async Task Malformed_dive_commands_are_refused_without_harm()
+        {
+            var (session, connection) = await Connect("dive-malformed", reactor: 6);
+            Assert.Equal(nameof(DiveRejectReason.UnknownStage), Send(session, connection, DiveActions.Start, chapter: -1).Reason);
+            Assert.Equal(nameof(DiveRejectReason.UnknownStage), Send(session, connection, DiveActions.Start, chapter: int.MinValue).Reason);
+            Assert.Equal(nameof(DiveRejectReason.UnknownStage), Send(session, connection, DiveActions.Start, chapter: 999).Reason);
+            Assert.Equal("MalformedCommand", Send(session, connection, "explode").Reason);
+            Assert.Equal("MalformedCommand", Send(session, connection, "").Reason);
+            Assert.Equal("NoDive", Send(session, connection, DiveActions.Move, node: 11).Reason);
+
+            Assert.Equal(CommandResultCode.Accepted, Send(session, connection, DiveActions.Start, chapter: 0).Result);
+            foreach (var bad in new[] { -1, -10, -11, int.MinValue, int.MaxValue, 99, 1000 })
+            {
+                Assert.Equal("NotLinked", Send(session, connection, DiveActions.Move, node: bad).Reason);
+                Assert.Equal("NotAhead", Send(session, connection, DiveActions.Ping, node: bad).Reason);
+            }
+
+            Assert.Equal("NoChoice", Send(session, connection, DiveActions.Choose, choice: DiveChoices.Deep).Reason);
+            var run = Run(connection);
+            Assert.True(run.Active);
+            Assert.Equal(SonarChart.StartId, run.Node);
+            Assert.Equal(DiveRules.HullMax, run.Hull);
+            Assert.Equal(DiveRules.Pings, run.Pings);
+        }
+
+        [Fact]
+        public async Task A_repeated_dive_command_runs_once()
+        {
+            var (session, connection) = await Connect("dive-repeat", reactor: 6);
+            Assert.Equal(CommandResultCode.Accepted, Send(session, connection, DiveActions.Start, chapter: 1).Result);
+            var oxygen = session.StateForTests.Wallet[ResourceType.Oxygen];
+            var run = Run(connection);
+            var chart = SonarChart.Generate(run.Chapter, run.Seed, Catalog.Expedition.stages);
+            var target = chart.Node(run.Node)!.Next[0];
+
+            var command = new DiveCommand { CommandId = "same-move", Action = DiveActions.Move, Node = target };
+            for (var i = 0; i < 3; i++)
+                _world.HandleCommand(session, EnvelopeBuilder.WrapCommand(command, CommandType.Dive, TestSupport.Serializer.Serialize(command)));
+
+            var state = session.StateForTests.Dive!;
+            Assert.Equal(target, state.Node);
+            Assert.Equal(2, state.Step); // start + one move
+            Assert.Equal(oxygen, session.StateForTests.Wallet[ResourceType.Oxygen]);
+
+            var start = new DiveCommand { CommandId = "c1", Action = DiveActions.Start, Chapter = 1 };
+            _world.HandleCommand(session, EnvelopeBuilder.WrapCommand(start, CommandType.Dive, TestSupport.Serializer.Serialize(start)));
+            Assert.Equal(oxygen, session.StateForTests.Wallet[ResourceType.Oxygen]);
+        }
+
+        [Fact]
+        public async Task An_interrupted_dive_resumes_after_reconnecting()
+        {
+            var (session, connection) = await Connect("dive-resume", reactor: 6);
+            Assert.Equal(CommandResultCode.Accepted, Send(session, connection, DiveActions.Start, chapter: 1).Result);
+            var run = Run(connection);
+            var chart = SonarChart.Generate(run.Chapter, run.Seed, Catalog.Expedition.stages);
+            Assert.Equal(CommandResultCode.Accepted, Send(session, connection, DiveActions.Move, node: chart.Node(run.Node)!.Next[0]).Result);
+            var before = Run(connection);
+
+            await _world.DisconnectAsync(session, connection, default);
+            var again = new RecordingConnection();
+            var resumed = await _world.ConnectAsync("dive-resume", again, default, "dive-resume");
+            var view = new DiveCommand { CommandId = "view-after", Action = DiveActions.View };
+            _world.HandleCommand(resumed, EnvelopeBuilder.WrapCommand(view, CommandType.Dive, TestSupport.Serializer.Serialize(view)));
+            var after = Run(again);
+
+            Assert.True(after.Active);
+            Assert.Equal((before.Chapter, before.Seed, before.Node, before.Hull, before.Pings, before.Pending, before.Step),
+                (after.Chapter, after.Seed, after.Node, after.Hull, after.Pings, after.Pending, after.Step));
+        }
+
     }
 }
