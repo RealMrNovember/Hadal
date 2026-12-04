@@ -1,6 +1,6 @@
 # HADAL — Proje Yol Haritası
 
-**Güncelleme:** 2026-11-06
+**Güncelleme:** 2026-12-05
 **Yayındaki sürüm:** istemci **0.9.11** (Android, `hadal.cicibyte.com/download/hadal.apk`); sunucu `main` @ `8527b83` (Doku; 2026-11-01'den beri DL380 CT 160 yerine), katalog v13 (canlı v60). 0.9.11: Derinlik Kuşatması (docs/29 §4.2; pazar 24 saat, 20 dalga, seçkin ve merkez dalgaları). 0.9.10 (ilk derleme Doku'nun yeni anahtarıyla imzalandığı için geri çekildi; DL380'den kurtarılan eski anahtarla yeniden imzalandı): Yem Kapanı (docs/29 §4.1; salı ve cumartesi 48 saat, iki kapan, ittifaka özel Yutucu, hasar kademeleri), Hendek Fethi ve Yem Kapanı yönetim paneli formları. 0.9.9: 13 binaya daha I–III. katman görünümü (toplam 42 katman modeli; Zırh Atölyesi ile 8 GB karta sığmayan 13 katman alt katmanın modelini kullanır). 0.9.8: Hendek Fethi (docs/29 §4.6), binalar ücretsiz taşınır ya da seviyesini koruyarak yer değiştirir, üs halkaları 7 m aralıklı (binalar artık üst üste binmiyor), Çekirdek Reaktör seviyesine göre görünüm değiştirir (docs/rehber/04_bina_evrimi.md; I, IV, V, VI. katman modelli). 0.9.7: Seferberlik, İttifak Düellosu, etkinlik ödülleri postayla (docs/29 E6). 0.9.6: haftalık etkinlik takvimi ve takvim sekmesi, ittifak görev izinleri, oylamalar, zaman dilimi oylaması, lider devri (docs/29 E2). 0.9.5: bütün arayüz Last Asylum pencere düzeninde (`docs/41`), krallıklar, sekmeli posta, telefon bildirimleri.
 **Sürüm kuralı:** Oyun 1.0'a kadar **0.x** ile ilerler. Android sürüm kodu `1.000.000 + major·10000 + minor·100 + patch`.
 
@@ -12,6 +12,27 @@
 - Ayrıntılı sprint geçmişi: [`docs/HadalDevelopmentRoadmap.md`](docs/HadalDevelopmentRoadmap.md)
 
 Durum işaretleri: ✅ tamam · 🟡 devam ediyor · ⬜ başlanmadı
+
+---
+
+## Oynanabilir sürüm durumu (2026-12-05 denetimi)
+
+Ayrıntı ve kanıt: [`PLAYABLE_RELEASE_AUDIT.md`](PLAYABLE_RELEASE_AUDIT.md) · engeller: [`RELEASE_BLOCKERS.md`](RELEASE_BLOCKERS.md) · Play listesi: [`GOOGLE_PLAY_CHECKLIST.md`](GOOGLE_PLAY_CHECKLIST.md) · plan: [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md)
+
+Durum sözcükleri: **Doğrulandı** (kod + test + çalışan istemcide görüldü) · **Uygulandı** (kod + test, bu denetimde çalışırken görülmedi) · **Eksik** · **Engelli** (dış bağımlılık bekliyor)
+
+| Oyuncu yolculuğu | Durum |
+|---|---|
+| Hesap ve giriş · kalıcılık · yeniden bağlanma | Doğrulandı |
+| Rehber (1–3. adım çalışırken, 4–15 testle) | Doğrulandı / Eksik |
+| Üs, inşaat ve yükseltme, kaynak üretimi | Doğrulandı |
+| Kahramanlar | Doğrulandı |
+| Askerler, araştırma, ittifaklar | Uygulandı |
+| Dünya haritası | Doğrulandı (3D nesneler yalnız etiketten dokunuluyor) |
+| PvE: sonar dalışı (docs/43, yeni) | Doğrulandı (denge ilk tahmin) |
+| Yük testi | Eksik (araç yok) |
+| Hedef API 36 (Unity ≥ 6000.0.46f1) | Engelli |
+| Play Console kaydı, Data Safety, ekran görüntüleri | Engelli (yapımcı) / Eksik |
 
 ---
 
@@ -43,7 +64,7 @@ Sıralama araştırmanın ana önerisine göre yapıldı (§16): önce **kaynak 
 | **7** | Etkinlik takvimi ve ittifak etkinlikleri | Tamamlandı: E2–E6 etkinliklerinin hepsi yayında; küçük ekler bölümde. | ✅ |
 | **8** | Asenkron arena ve düello | Kısa oturumlu, adil PvP (§5.1, §13.1). | ⬜ |
 | **9** | Gerçek ödeme ve mağaza | Play Billing ve makbuz doğrulama (§7). | ⬜ |
-| **10** | Seferler, basınç ve sonar; denizaltı filosu | Derin keşif fantezisi (docs/07, 08). | ⬜ |
+| **10** | Seferler, basınç ve sonar; denizaltı filosu | Derin keşif fantezisi (docs/07, 08). Sonar dalışı (docs/43) hazır. | 🟡 |
 | **11** | Kapalı test ve soft launch hazırlığı | Performans, analitik, mağaza uyumu, emeği geçenler ekranı. | ⬜ |
 | **12** | Lansman, sezonlar, Leviathan'lar, THE CORE | Uzun vadeli hedef ve son oyun. | ⬜ |
 
@@ -211,7 +232,8 @@ Ayrıntılar aşağıda, aynı sırayla.
 - ✅ Sonar enerjisi ve canavar saldırıları; toplama seferleri; tek denizaltılı takım görünümü
 - ✅ Yürüyüş hızı araştırması (`3037142`): Araştırma Merkezi'nde İtki ağacı. İtici Verimliliği +%4 (10 sv., Merkez 1), Hidrodinamik Gövde +%5 (5 sv., Merkez 8), toplam +%65: 20 dk'lık yol 12:07. Hızlı Dönüş toplama ekiplerine eve dönüşte +%25. VIP ve ittifak araştırmasıyla toplanır; toplama, canavar/boss, PvP ve ralli yolculuklarında sunucu uygular. Sunucu 374/374, Unity EditMode 178/178. Katalog tasarımı v13 ile yayınlanacak
 - ⬜ Derinlik katmanları ve basınç dayanımı (`docs/07`)
-- ⬜ Sefer örnekleri ve sonar bölgeleri (`docs/08`)
+- ✅ Sonar rota dalışı (`docs/43`): Derinlik Haritası bölümleri 10 sıralık dallanan sonar rotası; savaş, enkaz, canlı karşılaşma, baca, ping, gövde ve kargo; iniş (bölüm 0) ilk günden açık. Sunucu 499/499, Unity EditMode 247/247, DL380 test kutusunda iniş ve 1. bölüm baştan sona oynandı.
+- ⬜ Sefer örnekleri ve sonar bölgeleri (`docs/08`): dalış dengesi (art arda baca, kargo, boss)
 - ⬜ Denizaltı filosu, gövde istatistikleri ve üretim
 
 ---
