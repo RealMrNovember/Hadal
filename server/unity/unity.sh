@@ -186,7 +186,7 @@ case "${1:-}" in
     # Google Play upload key (Play App Signing holds the app signing key). Lives only in the hadal_play_signing
     # volume: upload.keystore plus upload.env with its random password. Back both up off this machine; losing them
     # means asking Google for an upload-key reset.
-    docker run --rm -v hadal_play_signing:/keys "${IMAGE}" bash -c '
+    docker run --rm -v hadal_play_signing:/keys "unityci/editor:ubuntu-${VERSION}-android-3.2.2" bash -c '
       set -e
       if [ -e /keys/upload.keystore ]; then echo "Upload key already exists; not replacing it." >&2; exit 1; fi
       umask 077
