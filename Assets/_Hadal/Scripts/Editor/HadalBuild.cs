@@ -52,13 +52,56 @@ namespace Hadal.EditorTools
         [MenuItem("Hadal/Build/Android (Development APK)")]
         public static void BuildAndroidDev()
         {
+            PlayStoreBuild = false;
+            Build(Path.Combine(OutputDirectory, "hadal-dev.apk"), appBundle: false, extraDefines: Array.Empty<string>());
+        }
+
+        /// <summary>True while <see cref="BuildAndroidPlay"/> runs: HadalAndroidManifest leaves the OTA updater out.</summary>
+        public static bool PlayStoreBuild { get; private set; }
+
+        /// <summary>
+        /// Google Play build: an Android App Bundle signed with the upload key (Play App Signing re-signs it for
+        /// devices), compiled with HADAL_PLAY_STORE so updates go through the store, and without the sideload OTA
+        /// updater or the REQUEST_INSTALL_PACKAGES permission (Play policy). The key never sits in the repo:
+        /// HADAL_KEYSTORE (path), HADAL_KEYSTORE_PASS, HADAL_KEY_ALIAS and HADAL_KEY_PASS come from unity.sh play.
+        /// </summary>
+        [MenuItem("Hadal/Build/Android (Google Play AAB)")]
+        public static void BuildAndroidPlay()
+        {
+            var keystore = Environment.GetEnvironmentVariable("HADAL_KEYSTORE");
+            if (string.IsNullOrWhiteSpace(keystore) || !File.Exists(keystore))
+                throw new InvalidOperationException("HADAL_KEYSTORE must point at the upload keystore.");
+
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = keystore;
+            PlayerSettings.Android.keystorePass = Environment.GetEnvironmentVariable("HADAL_KEYSTORE_PASS") ?? string.Empty;
+            PlayerSettings.Android.keyaliasName = Environment.GetEnvironmentVariable("HADAL_KEY_ALIAS") ?? "upload";
+            PlayerSettings.Android.keyaliasPass = Environment.GetEnvironmentVariable("HADAL_KEY_PASS") ?? PlayerSettings.Android.keystorePass;
+
+            PlayStoreBuild = true;
+            try
+            {
+                Build(Path.Combine(OutputDirectory, "hadal-play.aab"), appBundle: true, extraDefines: new[] { "HADAL_PLAY_STORE" });
+            }
+            finally
+            {
+                PlayStoreBuild = false;
+                // Keep the passwords out of ProjectSettings.asset and the next sideload build on its own key.
+                PlayerSettings.Android.useCustomKeystore = false;
+                PlayerSettings.Android.keystorePass = PlayerSettings.Android.keyaliasPass = string.Empty;
+                PlayerSettings.Android.keystoreName = PlayerSettings.Android.keyaliasName = string.Empty;
+            }
+        }
+
+        private static void Build(string output, bool appBundle, string[] extraDefines)
+        {
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, ApplicationId);
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             // IL2CPP + ARM64: current phones (e.g. Dimensity 8400 / Poco X7 Pro, Pixel 7+) have dropped
             // 32-bit support, Mono cannot target ARM64, and Google Play requires 64-bit anyway.
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            EditorUserBuildSettings.buildAppBundle = false;
+            EditorUserBuildSettings.buildAppBundle = appBundle;
 
             // HADAL_VERSION=0.8.9 stamps the build; the in-app updater compares it with the manifest,
             // and Android only installs over an older versionCode. Builds before the move back to 0.x
@@ -80,13 +123,13 @@ namespace Hadal.EditorTools
                 throw new InvalidOperationException("No scenes in build settings — run Hadal > Setup > Create Bootstrap Scene.");
 
             Directory.CreateDirectory(OutputDirectory);
-            var output = Path.Combine(OutputDirectory, "hadal-dev.apk");
 
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = scenes,
                 locationPathName = output,
                 target = BuildTarget.Android,
+                extraScriptingDefines = extraDefines,
                 // Player builds carry no "Development Build" stamp and run faster; HADAL_DEV=1 brings the
                 // profiler/debug build back for investigation.
                 options = Environment.GetEnvironmentVariable("HADAL_DEV") == "1" ? BuildOptions.Development : BuildOptions.None

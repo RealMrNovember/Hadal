@@ -240,6 +240,12 @@ support.hint = 웹사이트를 통해 문의해 주세요. 빠른 확인을 위�
 support.copy = 계정 ID 복사
 support.copied = 복사됨
 support.website = 웹사이트 열기
+support.privacy = 개인정보 처리방침
+support.delete = 계정 삭제
+delete.hint = 계정 삭제는 영구적입니다. 기지, 자원, 동맹 소속, 우편, 연동된 로그인(이전 코드, Google)이 모두 지워지며 복구할 수 없습니다.
+delete.button = 내 계정 영구 삭제
+delete.confirm = 한 번 더 누르면 삭제됩니다
+delete.done = 계정이 삭제되었습니다.
 
 about.version = 버전 {0}
 about.account = 계정 ID: {0}

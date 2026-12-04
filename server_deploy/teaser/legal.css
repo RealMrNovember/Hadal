@@ -1,0 +1,33 @@
+/* HADAL — privacy and account-deletion pages. Same palette as styles.css, no images or scripts. */
+:root {
+  --abyss: #030508;
+  --panel: #0D131B;
+  --line: rgba(46, 230, 197, 0.14);
+  --accent: #2EE6C5;
+  --text: #D5E2E7;
+  --text-2: #A9BBC3;
+  --muted: #7D929B;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: linear-gradient(180deg, #06121A 0%, #04090E 30%, var(--abyss) 100%) fixed;
+  color: var(--text);
+  font-family: var(--sans);
+  line-height: 1.65;
+}
+a { color: var(--accent); }
+.legal { max-width: 760px; margin: 0 auto; padding: 32px 20px 48px; }
+.brand { margin: 0 0 8px; font-weight: 700; letter-spacing: 0.28em; }
+.brand a { color: var(--text); text-decoration: none; }
+.langs { font-size: 0.9rem; color: var(--muted); margin-bottom: 24px; }
+article { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px 24px 12px; margin-bottom: 28px; }
+h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 1.1rem; margin: 26px 0 8px; color: var(--accent); }
+.meta { color: var(--muted); font-size: 0.9rem; }
+p, li { color: var(--text-2); }
+ul, ol { padding-left: 1.3em; }
+li { margin-bottom: 6px; }
+strong { color: var(--text); }
+footer { color: var(--muted); font-size: 0.85rem; text-align: center; }

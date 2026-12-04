@@ -67,6 +67,12 @@ namespace Hadal.Core.Network
         /// new session is stored; the caller restarts the game like after a transfer-code sign-in.
         /// </summary>
         Task<AccountResult<AuthResponse>> SignInWithGoogleAsync();
+
+        /// <summary>
+        /// Deletes this account for good (store policy: deletion from inside the app). On success the stored session is
+        /// forgotten; the caller restarts the game, which then starts a new guest.
+        /// </summary>
+        Task<AccountResult<DeleteAccountResponse>> DeleteAccountAsync();
     }
 
     public sealed class AccountService : IAccountService
@@ -192,6 +198,23 @@ namespace Hadal.Core.Network
             {
                 return new AccountResult<AuthResponse>(null, AccountResult<AuthResponse>.NetworkError);
             }
+        }
+
+        public async Task<AccountResult<DeleteAccountResponse>> DeleteAccountAsync()
+        {
+            var accountId = Profile?.accountId;
+            var result = await AuthorizedAsync<DeleteAccountResponse>(UnityWebRequest.kHttpVerbPOST, AuthRoutes.AccountDelete,
+                new DeleteAccountRequest { confirm = "DELETE" });
+            if (!result.IsSuccess)
+                return result;
+
+            _store.Clear();
+            _auth.InvalidateAccessToken();
+            if (!string.IsNullOrEmpty(accountId))
+                PlayerPrefs.DeleteKey(GoogleEmailKey(accountId));
+            PlayerPrefs.Save();
+            Profile = null;
+            return result;
         }
 
         private Task<GoogleSignInResult> PickGoogleAsync()

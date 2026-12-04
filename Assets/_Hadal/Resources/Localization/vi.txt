@@ -240,6 +240,12 @@ support.hint = Liên hệ với chúng tôi qua website. Hãy kèm ID tài kho�
 support.copy = Sao chép ID tài khoản
 support.copied = Đã sao chép
 support.website = Mở website
+support.privacy = Chính sách quyền riêng tư
+support.delete = Xóa tài khoản
+delete.hint = Xóa tài khoản là vĩnh viễn. Căn cứ, tài nguyên, tư cách thành viên liên minh, thư và các đăng nhập đã liên kết (mã chuyển, Google) sẽ bị xóa và không thể khôi phục.
+delete.button = Xóa vĩnh viễn tài khoản của tôi
+delete.confirm = Chạm lần nữa để xóa
+delete.done = Tài khoản của bạn đã bị xóa.
 
 about.version = Phiên bản {0}
 about.account = ID tài khoản: {0}

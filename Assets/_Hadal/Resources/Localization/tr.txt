@@ -240,6 +240,12 @@ support.hint = Bize web sitemizden ulaşabilirsin. Seni hızlıca bulabilmemiz i
 support.copy = Hesap No'yu Kopyala
 support.copied = Kopyalandı
 support.website = Web Sitesini Aç
+support.privacy = Gizlilik Politikası
+support.delete = Hesabı Sil
+delete.hint = Hesabını silmek kalıcıdır. Üssün, kaynakların, ittifak üyeliğin, postaların ve bağlı girişlerin (aktarım kodu, Google) silinir ve geri getirilemez.
+delete.button = Hesabımı Kalıcı Olarak Sil
+delete.confirm = Kalıcı olarak silmek için tekrar dokun
+delete.done = Hesabın silindi.
 
 about.version = Sürüm {0}
 about.account = Hesap No: {0}

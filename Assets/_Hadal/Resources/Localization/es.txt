@@ -240,6 +240,12 @@ support.hint = Contacta con nosotros a través de nuestra web. Incluye tu ID de 
 support.copy = Copiar ID de cuenta
 support.copied = Copiado
 support.website = Abrir web
+support.privacy = Política de privacidad
+support.delete = Eliminar cuenta
+delete.hint = Eliminar tu cuenta es permanente. Tu base, recursos, pertenencia a la alianza, correo e inicios de sesión vinculados (código de transferencia, Google) se borran y no se pueden recuperar.
+delete.button = Eliminar mi cuenta definitivamente
+delete.confirm = Toca de nuevo para eliminarla
+delete.done = Tu cuenta ha sido eliminada.
 
 about.version = Versión {0}
 about.account = ID de cuenta: {0}

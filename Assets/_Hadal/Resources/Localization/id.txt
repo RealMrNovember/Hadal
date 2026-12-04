@@ -240,6 +240,12 @@ support.hint = Hubungi kami melalui situs web. Sertakan ID akunmu agar kami bisa
 support.copy = Salin ID Akun
 support.copied = Disalin
 support.website = Buka Situs Web
+support.privacy = Kebijakan Privasi
+support.delete = Hapus Akun
+delete.hint = Menghapus akun bersifat permanen. Markas, sumber daya, keanggotaan aliansi, surat, dan login tertaut (kode transfer, Google) akan dihapus dan tidak dapat dipulihkan.
+delete.button = Hapus Akun Saya Secara Permanen
+delete.confirm = Ketuk lagi untuk menghapus
+delete.done = Akunmu telah dihapus.
 
 about.version = Versi {0}
 about.account = ID Akun: {0}

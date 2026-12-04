@@ -44,6 +44,7 @@ namespace Hadal.Game.Tests
                 builder.UseSetting("Auth:JwtSecret", "test-secret-test-secret-test-secret-0123");
                 builder.UseSetting("Auth:TransferLoginsPerHour", "1000");
                 builder.UseSetting("Auth:GuestLoginsPerHour", "1000");
+                builder.UseSetting("Auth:AccountRequestsPerMinute", "1000");
                 builder.ConfigureTestServices(services => services.AddSingleton<IIdentityTokenValidator, FakeIdentities>());
             }
         }
@@ -264,6 +265,57 @@ namespace Hadal.Game.Tests
             var response = await Client().PostAsJsonAsync(AuthRoutes.ProviderLogin, new ProviderRequest { provider = provider, idToken = token }, Json);
             Assert.Equal(status, response.StatusCode);
             Assert.Equal(error, await ErrorOf(response));
+        }
+
+        [Fact]
+        public async Task DeleteAccount_NeedsTheConfirmationWord_AndASignedInPlayer()
+        {
+            var login = await GuestAsync();
+
+            var unconfirmed = await Client(login.accessToken).PostAsJsonAsync(AuthRoutes.AccountDelete, new DeleteAccountRequest { confirm = "delete" }, Json);
+            Assert.Equal(HttpStatusCode.BadRequest, unconfirmed.StatusCode);
+            Assert.Equal(AccountErrors.ConfirmationRequired, await ErrorOf(unconfirmed));
+
+            var anonymous = await Client().PostAsJsonAsync(AuthRoutes.AccountDelete, new DeleteAccountRequest { confirm = "DELETE" }, Json);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+
+            Assert.Equal(HttpStatusCode.OK, (await Client(login.accessToken).GetAsync(AuthRoutes.Profile)).StatusCode);
+        }
+
+        [Fact]
+        public async Task DeleteAccount_RemovesTheAccount_AndEveryWayBackIntoIt()
+        {
+            var login = await GuestAsync();
+            var client = Client(login.accessToken);
+            var code = (await (await client.PostAsJsonAsync(AuthRoutes.TransferCreate, new TransferCreateRequest { password = "deep-blue-42" }, Json))
+                .Content.ReadFromJsonAsync<TransferCodeResponse>(Json))!.transferCode;
+            (await client.PostAsJsonAsync(AuthRoutes.ProviderLink, new ProviderRequest { provider = AccountProviders.Google, idToken = "good:to-be-deleted" }, Json))
+                .EnsureSuccessStatusCode();
+
+            var report = (await client.PostAsJsonAsync(HADAL.Shared.Telemetry.TelemetryRoutes.ClientLog, new HADAL.Shared.Telemetry.ClientLogBatch
+            {
+                entries = new[] { new HADAL.Shared.Telemetry.ClientLogEntry { level = HADAL.Shared.Telemetry.ClientLogLevels.Error, message = "boom", at = DateTimeOffset.UtcNow.ToUnixTimeSeconds() } }
+            }, Json));
+            Assert.True(report.IsSuccessStatusCode, await report.Content.ReadAsStringAsync());
+            var logs = _factory.Services.GetRequiredService<Hadal.Game.Telemetry.IClientLogStore>();
+            Assert.Contains(await logs.LoadAsync(DateTimeOffset.UtcNow.AddDays(-1), null, null, 500, default), e => e.PlayerId == login.accountId);
+
+            var deleted = await client.PostAsJsonAsync(AuthRoutes.AccountDelete, new DeleteAccountRequest { confirm = "DELETE" }, Json);
+            Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(AuthRoutes.Profile)).StatusCode);
+            Assert.False((await Client().PostAsJsonAsync(AuthRoutes.Refresh, new RefreshRequest { refreshToken = login.refreshToken }, Json)).IsSuccessStatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsJsonAsync(AuthRoutes.TransferLogin,
+                new TransferLoginRequest { transferCode = code, password = "deep-blue-42" }, Json)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await Client().PostAsJsonAsync(AuthRoutes.ProviderLogin,
+                new ProviderRequest { provider = AccountProviders.Google, idToken = "good:to-be-deleted" }, Json)).StatusCode);
+
+            Assert.DoesNotContain(await logs.LoadAsync(DateTimeOffset.UtcNow.AddDays(-1), null, null, 500, default),
+                e => e.PlayerId == login.accountId);
+
+            // Deleting twice with the old token finds nothing left.
+            Assert.Equal(HttpStatusCode.Unauthorized,
+                (await client.PostAsJsonAsync(AuthRoutes.AccountDelete, new DeleteAccountRequest { confirm = "DELETE" }, Json)).StatusCode);
         }
 
         [Fact]

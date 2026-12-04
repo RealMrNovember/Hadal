@@ -240,6 +240,12 @@ support.hint = Kontaktiere uns über unsere Website. Gib deine Konto-ID an, dami
 support.copy = Konto-ID kopieren
 support.copied = Kopiert
 support.website = Website öffnen
+support.privacy = Datenschutzerklärung
+support.delete = Konto löschen
+delete.hint = Das Löschen deines Kontos ist endgültig. Deine Basis, Ressourcen, Allianzmitgliedschaft, Post und verknüpften Anmeldungen (Transfercode, Google) werden gelöscht und können nicht wiederhergestellt werden.
+delete.button = Konto endgültig löschen
+delete.confirm = Zum endgültigen Löschen erneut tippen
+delete.done = Dein Konto wurde gelöscht.
 
 about.version = Version {0}
 about.account = Konto-ID: {0}

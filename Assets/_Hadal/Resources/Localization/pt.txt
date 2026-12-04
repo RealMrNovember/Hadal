@@ -240,6 +240,12 @@ support.hint = Fale conosco pelo nosso site. Informe seu ID da conta para te enc
 support.copy = Copiar ID da Conta
 support.copied = Copiado
 support.website = Abrir Site
+support.privacy = Política de Privacidade
+support.delete = Excluir conta
+delete.hint = Excluir sua conta é permanente. Sua base, recursos, participação na aliança, correio e logins vinculados (código de transferência, Google) são apagados e não podem ser restaurados.
+delete.button = Excluir minha conta permanentemente
+delete.confirm = Toque novamente para excluir
+delete.done = Sua conta foi excluída.
 
 about.version = Versão {0}
 about.account = ID da conta: {0}

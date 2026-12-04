@@ -14,6 +14,8 @@ namespace Hadal.Game.Telemetry
         Task RecordAsync(IReadOnlyList<ClientLogRecord> entries, CancellationToken cancellationToken);
         /// <summary>Newest first, capped; <paramref name="level"/> filters exactly, <paramref name="query"/> matches message case-insensitively.</summary>
         Task<List<ClientLogRecord>> LoadAsync(DateTimeOffset since, string? level, string? query, int limit, CancellationToken cancellationToken);
+        /// <summary>Drops every report of a deleted player.</summary>
+        Task ForgetPlayerAsync(string playerId, CancellationToken cancellationToken);
     }
 
     public sealed class InMemoryClientLogStore : IClientLogStore
@@ -38,6 +40,15 @@ namespace Hadal.Game.Telemetry
             {
                 return Task.FromResult(Query(_entries, since, level, query, limit));
             }
+        }
+
+        public Task ForgetPlayerAsync(string playerId, CancellationToken cancellationToken)
+        {
+            lock (_gate)
+            {
+                _entries.RemoveAll(e => e.PlayerId == playerId);
+            }
+            return Task.CompletedTask;
         }
 
         internal static List<ClientLogRecord> Query(IEnumerable<ClientLogRecord> source, DateTimeOffset since, string? level, string? query, int limit) =>
@@ -110,6 +121,13 @@ VALUES (@p, @l, @m, @s, @at, @v, @pl, @d)", connection, transaction);
             }
 
             await transaction.CommitAsync(cancellationToken);
+        }
+
+        public async Task ForgetPlayerAsync(string playerId, CancellationToken cancellationToken)
+        {
+            await using var command = _dataSource.CreateCommand("DELETE FROM hadal.client_log WHERE player_id = @p");
+            command.Parameters.AddWithValue("p", playerId);
+            await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
         public async Task<List<ClientLogRecord>> LoadAsync(DateTimeOffset since, string? level, string? query, int limit, CancellationToken cancellationToken)

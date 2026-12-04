@@ -240,6 +240,12 @@ support.hint = Hubungi kami melalui laman web. Sertakan ID akaun anda supaya kam
 support.copy = Salin ID Akaun
 support.copied = Disalin
 support.website = Buka Laman Web
+support.privacy = Dasar Privasi
+support.delete = Padam Akaun
+delete.hint = Memadam akaun adalah kekal. Pangkalan, sumber, keahlian pakatan, mel dan log masuk terpaut (kod pemindahan, Google) akan dipadam dan tidak boleh dipulihkan.
+delete.button = Padam Akaun Saya Secara Kekal
+delete.confirm = Ketik sekali lagi untuk memadam
+delete.done = Akaun anda telah dipadam.
 
 about.version = Versi {0}
 about.account = ID Akaun: {0}

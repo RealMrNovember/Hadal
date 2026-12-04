@@ -30,6 +30,7 @@ namespace Hadal.Gateway.Auth
 
             var guestPerHour = configuration.GetSection(AuthOptions.Section).GetValue(nameof(AuthOptions.GuestLoginsPerHour), 20);
             var transferPerHour = configuration.GetSection(AuthOptions.Section).GetValue(nameof(AuthOptions.TransferLoginsPerHour), 10);
+            var accountPerMinute = configuration.GetSection(AuthOptions.Section).GetValue("AccountRequestsPerMinute", 30);
             services.AddRateLimiter(limiter =>
             {
                 limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -46,7 +47,7 @@ namespace Hadal.Gateway.Auth
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = transferPerHour, Window = TimeSpan.FromHours(1) }));
 
                 limiter.AddPolicy(AccountPolicy, context => RateLimitPartition.GetFixedWindowLimiter(ClientIp(context),
-                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = accountPerMinute, Window = TimeSpan.FromMinutes(1) }));
 
                 limiter.AddPolicy(TelemetryPolicy, context => RateLimitPartition.GetFixedWindowLimiter(ClientIp(context),
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
@@ -220,6 +221,27 @@ namespace Hadal.Gateway.Auth
                     return Error(StatusCodes.Status403Forbidden, AccountErrors.Banned);
                 return Results.Ok(await tokens.IssueAsync(link.Value.AccountId, ct));
             }).RequireRateLimiting(TransferPolicy);
+
+            // Store policy (Google Play, App Store): a player can delete their own account from inside the game. The base,
+            // links, refresh tokens and redemptions go with it; access tokens still in flight stop at the handshake, which
+            // refuses an account that no longer exists.
+            app.MapPost(AuthRoutes.AccountDelete, async (HttpContext http, DeleteAccountRequest? request, TokenService tokens,
+                Hadal.Game.GameWorld world, IAdminStore admin, Hadal.Game.Telemetry.IClientLogStore clientLogs, CancellationToken ct) =>
+            {
+                var account = await AuthenticateAsync(http, tokens);
+                if (account == null)
+                    return Results.Unauthorized();
+                if (request?.confirm != "DELETE")
+                    return Error(StatusCodes.Status400BadRequest, AccountErrors.ConfirmationRequired);
+
+                var id = account.Value;
+                var hadBase = await world.DeletePlayerAsync(id.ToString("N"), ct);
+                var hadAccount = await admin.DeleteAccountAsync(id, ct);
+                await clientLogs.ForgetPlayerAsync(id.ToString("N"), ct);
+                await admin.AuditAsync("self", "player.self-delete", id.ToString("N"),
+                    hadBase ? "account + base" : "account only", ClientIp(http), ct);
+                return hadAccount || hadBase ? Results.Ok(new { deleted = true }) : Results.Unauthorized();
+            }).RequireRateLimiting(AccountPolicy);
         }
 
         private static async Task<bool> IsBannedAsync(string accountId, IAdminStore admin, IClock clock, CancellationToken ct) =>

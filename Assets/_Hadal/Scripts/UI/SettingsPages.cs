@@ -18,6 +18,10 @@ namespace Hadal.UI
     public sealed partial class AccountPanelView
     {
         public const string WebsiteUrl = "https://hadal.cicibyte.com/";
+        public const string PrivacyUrl = "https://hadal.cicibyte.com/privacy.html";
+
+        /// <summary>Seconds the delete button stays armed after the first tap.</summary>
+        private const float DeleteArmSeconds = 5f;
 
         private RectTransform _home;
         private RectTransform _language;
@@ -25,11 +29,15 @@ namespace Hadal.UI
         private RectTransform _notifications;
         private RectTransform _support;
         private RectTransform _about;
+        private RectTransform _delete;
 
         private TMP_Text _homeProfile;
         private TMP_Text _supportId;
         private Button _supportCopy;
         private TMP_Text _aboutAccount;
+        private Button _deleteButton;
+        private TMP_Text _deleteMessage;
+        private float _deleteArmedUntil;
 
         private void BuildSettings(Transform card)
         {
@@ -39,6 +47,7 @@ namespace Hadal.UI
             BuildNotifications(_notifications = Page("Notifications", card, "settings.notifications"));
             BuildSupport(_support = Page("Support", card, "settings.support"));
             BuildAbout(_about = Page("About", card, "settings.about"));
+            BuildDelete(_delete = Page("Delete", card, "support.delete"));
         }
 
         /// <summary>Who is signed in and the version on top, then the tiles (four a row) to every page.</summary>
@@ -234,6 +243,68 @@ namespace Hadal.UI
             _supportCopy = UiKit.Button("Copy", column, Loc.T("support.copy"), CopyAccountId, UiKit.Field, UiKit.TypeScale.Subtitle);
             _supportCopy.Row(104);
             UiKit.Button("Website", column, Loc.T("support.website"), () => Application.OpenURL(WebsiteUrl), UiKit.Primary, UiKit.TypeScale.Subtitle).Row(104);
+            UiKit.Button("Privacy", column, Loc.T("support.privacy"), () => Application.OpenURL(PrivacyUrl), UiKit.Field, UiKit.TypeScale.Subtitle).Row(96);
+            var delete = UiKit.Button("Delete", column, Loc.T("support.delete"), () => Show(_delete), UiKit.Field, UiKit.TypeScale.Subtitle).Row(96);
+            delete.GetComponentInChildren<TMP_Text>().color = UiKit.Danger;
+        }
+
+        /// <summary>
+        /// Store policy: the player can delete their own account in the game. One warning, then a button that has to be
+        /// tapped twice within a few seconds; on success the game restarts as a new guest.
+        /// </summary>
+        private void BuildDelete(Transform column)
+        {
+            UiFrames.Note(column, Loc.T("delete.hint")).Row(200);
+            _deleteButton = UiKit.Button("DeleteForGood", column, Loc.T("delete.button"), () => _ = DeleteAccount(), UiFrames.InkBad, UiKit.TypeScale.Subtitle);
+            _deleteButton.Row(104);
+            _deleteMessage = UiKit.Label("Message", column, string.Empty, UiKit.TypeScale.Body, UiFrames.InkBad, TextAnchor.MiddleCenter).Row(110);
+        }
+
+        /// <summary>Wait between "account deleted" and the restart, so the player reads it. Tests set 0.</summary>
+        public static int DeleteRestartDelayMs = 1500;
+
+        /// <summary>Opens the delete page directly (tests).</summary>
+        public void OpenDelete()
+        {
+            Open();
+            Show(_delete);
+        }
+
+        public string DeleteMessage => _deleteMessage.text;
+
+        public string DeleteButtonText => _deleteButton.GetComponentInChildren<TMP_Text>().text;
+
+        public System.Threading.Tasks.Task PressDeleteAsync() => DeleteAccount();
+
+        private async System.Threading.Tasks.Task DeleteAccount()
+        {
+            var label = _deleteButton.GetComponentInChildren<TMP_Text>();
+            if (Time.unscaledTime > _deleteArmedUntil)
+            {
+                _deleteArmedUntil = Time.unscaledTime + DeleteArmSeconds;
+                label.text = Loc.T("delete.confirm");
+                return;
+            }
+
+            if (!Begin())
+                return;
+
+            var result = await _account.DeleteAccountAsync();
+            if (result.IsSuccess)
+            {
+                _deleteMessage.color = UiFrames.InkGood;
+                _deleteMessage.text = Loc.T("delete.done");
+                if (DeleteRestartDelayMs > 0)
+                    await System.Threading.Tasks.Task.Delay(DeleteRestartDelayMs);
+                SessionRestart.Restart();
+                return;
+            }
+
+            _deleteArmedUntil = 0f;
+            label.text = Loc.T("delete.button");
+            _deleteMessage.color = UiFrames.InkBad;
+            _deleteMessage.text = Loc.Error(result.Error);
+            _busy = false;
         }
 
         private void BuildAbout(Transform column)
@@ -273,6 +344,12 @@ namespace Hadal.UI
             else if (page == _notifications)
             {
                 _notifyBlocked.gameObject.SetActive(PhoneNotifications.Blocked);
+            }
+            else if (page == _delete)
+            {
+                _deleteArmedUntil = 0f;
+                _deleteButton.GetComponentInChildren<TMP_Text>().text = Loc.T("delete.button");
+                _deleteMessage.text = string.Empty;
             }
             else if (page == _about)
             {

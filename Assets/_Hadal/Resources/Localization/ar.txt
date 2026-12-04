@@ -240,6 +240,12 @@ support.hint = تواصل معنا عبر موقعنا. أرفق معرّف حس
 support.copy = نسخ معرّف الحساب
 support.copied = تم النسخ
 support.website = فتح الموقع
+support.privacy = سياسة الخصوصية
+support.delete = حذف الحساب
+delete.hint = حذف حسابك نهائي. ستُمحى قاعدتك ومواردك وعضويتك في التحالف وبريدك وطرق الدخول المرتبطة (رمز النقل، Google) ولا يمكن استعادتها.
+delete.button = احذف حسابي نهائيًا
+delete.confirm = انقر مرة أخرى للحذف
+delete.done = تم حذف حسابك.
 
 about.version = الإصدار {0}
 about.account = معرّف الحساب: {0}

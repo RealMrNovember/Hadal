@@ -240,6 +240,12 @@ support.hint = Contact us through our website. Include your account ID so we can
 support.copy = Copy Account ID
 support.copied = Copied
 support.website = Open Website
+support.privacy = Privacy Policy
+support.delete = Delete Account
+delete.hint = Deleting your account is permanent. Your base, resources, alliance membership, mail and linked sign-ins (transfer code, Google) are erased and cannot be restored.
+delete.button = Delete My Account Permanently
+delete.confirm = Tap again to delete for good
+delete.done = Your account has been deleted.
 
 about.version = Version {0}
 about.account = Account ID: {0}

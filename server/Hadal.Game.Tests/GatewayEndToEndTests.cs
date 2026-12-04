@@ -112,6 +112,22 @@ namespace Hadal.Game.Tests
         }
 
         [Fact]
+        public async Task DeletedAccount_ItsStillSignedToken_IsRefused()
+        {
+            var login = await GuestAsync();
+            var http = _factory.CreateClient();
+            http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", login.accessToken);
+            (await http.PostAsJsonAsync(AuthRoutes.AccountDelete, new DeleteAccountRequest { confirm = "DELETE" }, Json)).EnsureSuccessStatusCode();
+
+            using var socket = await ConnectAsync();
+            await SendAsync(socket, Auth(login.accessToken, SchemaVersion.Current));
+
+            var ack = await ReceiveAsync(socket);
+            Assert.False(ack.HandshakeAck!.Accepted);
+            Assert.Equal(HandshakeRejectReasons.TokenInvalid, ack.HandshakeAck.Reason);
+        }
+
+        [Fact]
         public async Task OldSchema_IsRejected()
         {
             var login = await GuestAsync();

@@ -240,6 +240,12 @@ support.hint = 请通过官网联系我们。附上账号ID，方便我们快速
 support.copy = 复制账号ID
 support.copied = 已复制
 support.website = 打开官网
+support.privacy = 隐私政策
+support.delete = 删除账号
+delete.hint = 删除账号是永久性的。你的基地、资源、联盟成员身份、邮件和已绑定的登录方式（转移码、Google）都将被清除且无法恢复。
+delete.button = 永久删除我的账号
+delete.confirm = 再次点击以删除
+delete.done = 你的账号已删除。
 
 about.version = 版本 {0}
 about.account = 账号ID：{0}

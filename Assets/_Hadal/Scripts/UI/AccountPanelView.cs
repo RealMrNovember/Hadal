@@ -125,6 +125,8 @@ namespace Hadal.UI
                 Close();
             else if (shown == _protect || shown == _switch)
                 Show(_main);
+            else if (shown == _delete)
+                Show(_support);
             else
                 Show(_home);
         }

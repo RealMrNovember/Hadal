@@ -231,7 +231,7 @@ namespace Hadal.Gateway.Admin
 
             // Removal (Owner): test accounts and players that no one owns. Needs Confirm = "DELETE".
             api.MapPost("/players/{id:guid}/delete", async (AdminPrincipal me, Guid id, DeleteRequest request,
-                HttpContext http, GameWorld world, IAdminStore store, CancellationToken ct) =>
+                HttpContext http, GameWorld world, IAdminStore store, Hadal.Game.Telemetry.IClientLogStore clientLogs, CancellationToken ct) =>
             {
                 if (request.Confirm != "DELETE")
                     return Results.BadRequest(new { error = "ConfirmationRequired" });
@@ -241,6 +241,7 @@ namespace Hadal.Gateway.Admin
 
                 var hadBase = await world.DeletePlayerAsync(id.ToString("N"), ct);
                 await store.DeleteAccountAsync(id, ct);
+                await clientLogs.ForgetPlayerAsync(id.ToString("N"), ct);
                 await store.AuditAsync(me.Username, "player.delete", id.ToString("N"),
                     $"{player.DisplayName} {(hadBase ? "account + base" : "account only")}".Trim(), AdminAuth.ClientIp(http), ct);
                 return Results.Ok(new { deleted = true, hadBase });

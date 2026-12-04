@@ -26,6 +26,9 @@ namespace HADAL.Shared.Auth
         /// <summary>POST: sign in with a linked Google / Apple identity.</summary>
         public const string ProviderLogin = "/api/v1/auth/provider";
 
+        /// <summary>POST (Bearer) with confirm = "DELETE": the player deletes their own account, base and links for good.</summary>
+        public const string AccountDelete = "/api/v1/account/delete";
+
         /// <summary>POST (Bearer): redeem a gift code.</summary>
         public const string CouponRedeem = "/api/v1/coupons/redeem";
 
@@ -57,6 +60,7 @@ namespace HADAL.Shared.Auth
         public const string ProviderLinkedElsewhere = "ProviderLinkedElsewhere";
         public const string ProviderNotLinked = "ProviderNotLinked";
         public const string Banned = "Banned";
+        public const string ConfirmationRequired = "ConfirmationRequired";
         public const string CouponUnknown = "CouponUnknown";
         public const string CouponInactive = "CouponInactive";
         public const string CouponExpired = "CouponExpired";
@@ -172,6 +176,19 @@ namespace HADAL.Shared.Auth
     public sealed class UpdateProfileRequest
     {
         public string displayName = string.Empty;
+    }
+
+    [Serializable]
+    public sealed class DeleteAccountRequest
+    {
+        /// <summary>Must be "DELETE".</summary>
+        public string confirm = string.Empty;
+    }
+
+    [Serializable]
+    public sealed class DeleteAccountResponse
+    {
+        public bool deleted;
     }
 
     [Serializable]

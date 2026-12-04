@@ -97,6 +97,7 @@ namespace Hadal.Tests.EditMode
             public string GoogleEmail => string.Empty;
             public Task<AccountResult<ProfileResponse>> LinkGoogleAsync() => throw new NotSupportedException();
             public Task<AccountResult<AuthResponse>> SignInWithGoogleAsync() => throw new NotSupportedException();
+            public Task<AccountResult<DeleteAccountResponse>> DeleteAccountAsync() => throw new NotSupportedException();
         }
     }
 }

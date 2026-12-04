@@ -121,6 +121,19 @@ namespace Hadal.Game.Tests
             Assert.Equal(20, ack.accepted);
         }
 
+        [Theory]
+        [InlineData(long.MaxValue)]
+        [InlineData(1764800000000L)] // milliseconds instead of seconds
+        public async Task Post_OutOfRangeTimestamp_IsStoredAsNow_NotA500(long at)
+        {
+            var login = await GuestAsync();
+            var entry = Entry(ClientLogLevels.Error, "far-future");
+            entry.at = at;
+            var post = await Player(login.accessToken).PostAsJsonAsync(TelemetryRoutes.ClientLog, Batch(entry), Json);
+            Assert.Equal(HttpStatusCode.Accepted, post.StatusCode);
+            Assert.Equal(1, (await post.Content.ReadFromJsonAsync<ClientLogAck>(Json))!.accepted);
+        }
+
         [Fact]
         public async Task Post_TruncatesLongMessagesAndStacks()
         {

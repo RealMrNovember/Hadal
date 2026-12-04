@@ -240,6 +240,12 @@ support.hint = 公式サイトからお問い合わせください。迅速に�
 support.copy = アカウントIDをコピー
 support.copied = コピーしました
 support.website = 公式サイトを開く
+support.privacy = プライバシーポリシー
+support.delete = アカウント削除
+delete.hint = アカウントの削除は取り消せません。基地、資源、同盟、メール、連携ログイン（引き継ぎコード、Google）はすべて消去され、復元できません。
+delete.button = アカウントを完全に削除
+delete.confirm = もう一度タップで削除
+delete.done = アカウントを削除しました。
 
 about.version = バージョン {0}
 about.account = アカウントID：{0}

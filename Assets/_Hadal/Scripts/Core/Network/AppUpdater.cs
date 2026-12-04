@@ -31,6 +31,21 @@ namespace Hadal.Core.Network
 
         public static async Task<UpdateOutcome> UpdateAsync(string url, IProgress<float> progress)
         {
+#if HADAL_PLAY_STORE
+            // Store build: Google Play owns updates; the manifest's APK link is for sideloaded builds only.
+            await Task.CompletedTask;
+            progress?.Report(1f);
+            try
+            {
+                Application.OpenURL("market://details?id=" + Application.identifier);
+            }
+            catch (Exception)
+            {
+                Application.OpenURL("https://play.google.com/store/apps/details?id=" + Application.identifier);
+            }
+
+            return UpdateOutcome.OpenedInBrowser;
+#else
             if (string.IsNullOrEmpty(url))
                 return UpdateOutcome.Failed;
 
@@ -60,6 +75,7 @@ namespace Hadal.Core.Network
             await Task.CompletedTask;
             Application.OpenURL(url);
             return UpdateOutcome.OpenedInBrowser;
+#endif
 #endif
         }
 

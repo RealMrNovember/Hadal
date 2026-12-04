@@ -240,6 +240,12 @@ support.hint = Contactez-nous via notre site web. Indiquez votre ID de compte po
 support.copy = Copier l'ID du compte
 support.copied = Copié
 support.website = Ouvrir le site web
+support.privacy = Politique de confidentialité
+support.delete = Supprimer le compte
+delete.hint = La suppression de ton compte est définitive. Ta base, tes ressources, ton alliance, ton courrier et tes connexions liées (code de transfert, Google) sont effacés et ne peuvent pas être restaurés.
+delete.button = Supprimer définitivement mon compte
+delete.confirm = Touche à nouveau pour supprimer
+delete.done = Ton compte a été supprimé.
 
 about.version = Version {0}
 about.account = ID du compte : {0}

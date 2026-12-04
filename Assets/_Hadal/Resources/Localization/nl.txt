@@ -240,6 +240,12 @@ support.hint = Neem contact op via onze website. Vermeld je account-ID zodat we 
 support.copy = Account-ID Kopiëren
 support.copied = Gekopieerd
 support.website = Website Openen
+support.privacy = Privacybeleid
+support.delete = Account verwijderen
+delete.hint = Je account verwijderen is definitief. Je basis, grondstoffen, alliantielidmaatschap, post en gekoppelde aanmeldingen (overdrachtscode, Google) worden gewist en kunnen niet worden hersteld.
+delete.button = Mijn account definitief verwijderen
+delete.confirm = Tik nogmaals om te verwijderen
+delete.done = Je account is verwijderd.
 
 about.version = Versie {0}
 about.account = Account-ID: {0}

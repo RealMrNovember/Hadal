@@ -110,6 +110,10 @@ namespace Hadal.Gateway
             // Suspended accounts are refused with a reason the client shows instead of retrying.
             if (token.IsValid && await _admin.GetActiveBanAsync(token.AccountId, DateTimeOffset.UtcNow, cancellationToken) != null)
                 token = new TokenValidation(false, token.AccountId, HandshakeRejectReasons.Banned);
+            // A deleted account's access token is still signed until it expires: refuse it rather than recreate the player.
+            var profile = token.IsValid ? await _accounts.GetProfileAsync(token.AccountId, cancellationToken) : null;
+            if (token.IsValid && profile == null)
+                token = new TokenValidation(false, token.AccountId, HandshakeRejectReasons.TokenInvalid);
             var accepted = token.IsValid;
 
             connection.Send(EnvelopeBuilder.WrapServerMessage(new HandshakeAckEnvelope
@@ -134,7 +138,6 @@ namespace Hadal.Gateway
 
             // Snapshot follows the ack on the same ordered outbox.
             // Chat and alliances show the account's display name.
-            var profile = await _accounts.GetProfileAsync(token.AccountId, cancellationToken);
             var name = string.IsNullOrWhiteSpace(profile?.DisplayName) ? AccountNames.Default(token.AccountId) : profile!.DisplayName;
             return await _world.ConnectAsync(token.AccountId.ToString("N"), connection, cancellationToken, name);
         }

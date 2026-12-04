@@ -65,7 +65,8 @@ namespace Hadal.Gateway
                 if (message.Length == 0)
                     continue;
 
-                var at = entry.at > 0
+                // Seconds; anything beyond year 9999 (a client sending milliseconds) would throw, so it counts as "now".
+                var at = entry.at > 0 && entry.at <= 253402300799L
                     ? DateTimeOffset.FromUnixTimeSeconds(entry.at)
                     : now;
                 if (at > now.AddDays(1) || at < now.AddDays(-365))

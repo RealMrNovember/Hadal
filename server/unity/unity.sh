@@ -11,6 +11,8 @@
 #   unity.sh latency ["100 200"]  live PlayMode run with simulated server latency
 #   unity.sh account-e2e   account UI flow (protect, sign in elsewhere) vs a throwaway in-memory gateway
 #   unity.sh android       development APK in artifacts/build/ (needs the android editor image)
+#   unity.sh play-key      one-time: create the Google Play upload key in the hadal_play_signing volume
+#   unity.sh play          Google Play AAB (upload-key signed, target API 36, no OTA) in artifacts/build/
 #   unity.sh shell         bash inside the editor container
 #
 # The license, the Library cache and the Gradle cache live in Docker volumes so they survive container
@@ -42,6 +44,8 @@ run() {
   docker run --rm --name hadal-unity-editor ${TTY:-} "${IDENTITY[@]}" \
     ${UNITY_NETWORK:+--network "${UNITY_NETWORK}"} \
     -e HADAL_GATEWAY_URL -e HADAL_AUTH_PROFILE -e HADAL_FRESH_ACCOUNT -e HADAL_LOCAL_SIM -e HADAL_VERSION \
+    -e HADAL_KEYSTORE -e HADAL_KEYSTORE_PASS -e HADAL_KEY_ALIAS -e HADAL_KEY_PASS \
+    ${PLAY_SIGNING:+-v hadal_play_signing:/root/play-signing:ro} \
     -v "${REPO}:/project" \
     -v hadal_unity_license:/root/.local/share/unity3d \
     -v hadal_unity_config:/root/.config/unity3d \
@@ -176,6 +180,40 @@ case "${1:-}" in
   android)
     # Development APK → artifacts/build/hadal-dev.apk (debug-signed, sideload only).
     UNITY_MODULE=android "$0" exec Hadal.EditorTools.HadalBuild.BuildAndroidDev
+    ls -la "${ARTIFACTS}/build/" 2>/dev/null
+    ;;
+  play-key)
+    # Google Play upload key (Play App Signing holds the app signing key). Lives only in the hadal_play_signing
+    # volume: upload.keystore plus upload.env with its random password. Back both up off this machine; losing them
+    # means asking Google for an upload-key reset.
+    docker run --rm -v hadal_play_signing:/keys "${IMAGE}" bash -c '
+      set -e
+      if [ -e /keys/upload.keystore ]; then echo "Upload key already exists; not replacing it." >&2; exit 1; fi
+      umask 077
+      pass="$(head -c 32 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c 32)"
+      keytool=/opt/unity/Editor/Data/PlaybackEngines/AndroidPlayer/OpenJDK/bin/keytool
+      "$keytool" -genkeypair -storetype PKCS12 -keystore /keys/upload.keystore -alias upload -keyalg RSA -keysize 4096 \
+        -validity 10000 -storepass "$pass" -keypass "$pass" -dname "CN=HADAL, O=CiciByte Technology Inc." >/dev/null
+      { echo "HADAL_KEYSTORE_PASS=$pass"; echo "HADAL_KEY_PASS=$pass"; echo "HADAL_KEY_ALIAS=upload"; } > /keys/upload.env
+      "$keytool" -list -v -keystore /keys/upload.keystore -storepass "$pass" | grep -E "SHA1:|SHA256:"'
+    ;;
+  play)
+    # Google Play AAB → artifacts/build/hadal-play.aab. HADAL_VERSION as for the APK.
+    PLAY_IMAGE="hadal/unity-android-play:${VERSION}"
+    docker build -q -t "${PLAY_IMAGE}" --build-arg "EDITOR_IMAGE=unityci/editor:ubuntu-${VERSION}-android-3.2.2" \
+      "${REPO}/server/unity/play" >/dev/null
+    # The passwords go from the volume to the editor through the environment, never through the command line.
+    set -a
+    eval "$(docker run --rm -v hadal_play_signing:/keys:ro "${PLAY_IMAGE}" cat /keys/upload.env)"
+    set +a
+    export HADAL_KEYSTORE=/root/play-signing/upload.keystore PLAY_SIGNING=1
+    IMAGE="${PLAY_IMAGE}" UNITY_MODULE=android
+    LIBRARY_VOLUME="hadal_unity_library_android"
+    TARGET=(-buildTarget Android)
+    run unity-editor -batchmode -nographics -quit -projectPath /project "${TARGET[@]}" \
+      -executeMethod Hadal.EditorTools.HadalBuild.BuildAndroidPlay -logFile /project/artifacts/exec.log \
+      || { grep -E "error CS|Exception|executeMethod|FAILURE|What went wrong" -A3 "${ARTIFACTS}/exec.log" | head -40; exit 1; }
+    grep -E "^\[Hadal\]" "${ARTIFACTS}/exec.log" || true
     ls -la "${ARTIFACTS}/build/" 2>/dev/null
     ;;
   shell)

@@ -240,6 +240,12 @@ support.hint = 請透過官網與我們聯絡。附上帳號ID，方便我們快
 support.copy = 複製帳號ID
 support.copied = 已複製
 support.website = 開啟官網
+support.privacy = 隱私權政策
+support.delete = 刪除帳號
+delete.hint = 刪除帳號是永久性的。你的基地、資源、聯盟成員身分、郵件與已綁定的登入方式（轉移碼、Google）都會被清除且無法復原。
+delete.button = 永久刪除我的帳號
+delete.confirm = 再次點擊以刪除
+delete.done = 你的帳號已刪除。
 
 about.version = 版本 {0}
 about.account = 帳號ID：{0}

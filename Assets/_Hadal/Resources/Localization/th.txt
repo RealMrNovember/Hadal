@@ -240,6 +240,12 @@ support.hint = ติดต่อเราผ่านเว็บไซต์ �
 support.copy = คัดลอก ID บัญชี
 support.copied = คัดลอกแล้ว
 support.website = เปิดเว็บไซต์
+support.privacy = นโยบายความเป็นส่วนตัว
+support.delete = ลบบัญชี
+delete.hint = การลบบัญชีเป็นการถาวร ฐาน ทรัพยากร การเป็นสมาชิกพันธมิตร จดหมาย และการเข้าสู่ระบบที่เชื่อมไว้ (รหัสโอนย้าย, Google) จะถูกลบและกู้คืนไม่ได้
+delete.button = ลบบัญชีของฉันถาวร
+delete.confirm = แตะอีกครั้งเพื่อลบ
+delete.done = ลบบัญชีของคุณแล้ว
 
 about.version = เวอร์ชัน {0}
 about.account = ID บัญชี: {0}

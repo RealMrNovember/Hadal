@@ -240,6 +240,12 @@ support.hint = Contattaci tramite il nostro sito. Indica il tuo ID account per t
 support.copy = Copia ID account
 support.copied = Copiato
 support.website = Apri il sito
+support.privacy = Informativa sulla privacy
+support.delete = Elimina account
+delete.hint = L'eliminazione dell'account è definitiva. La tua base, le risorse, l'alleanza, la posta e gli accessi collegati (codice di trasferimento, Google) vengono cancellati e non possono essere recuperati.
+delete.button = Elimina definitivamente il mio account
+delete.confirm = Tocca di nuovo per eliminare
+delete.done = Il tuo account è stato eliminato.
 
 about.version = Versione {0}
 about.account = ID account: {0}
