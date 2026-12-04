@@ -10,7 +10,7 @@ Only items that stop a Google Play **internal or closed test** are blockers. Eve
 | B2 | **Play Console app record** | Nothing can be uploaded without the app created under the company developer account. | Create the app `com.cicibyte.hadal`, enrol in Play App Signing with the existing upload key. | Producer (needs account sign-in) | Open |
 | B3 | **Data Safety, content rating, target audience** | Required before any track can roll out. | Fill the forms using `GOOGLE_PLAY_CHECKLIST.md` §3 (data we collect is listed there). | Producer, Dev prepares answers | Open |
 | B4 | **Store listing screenshots** | A listing needs at least 2 phone screenshots. | Capture from the DL380 playtest box or a phone, frame with `tools/store/make_store_graphics.py`. | Dev | Open (deferred by producer) |
-| B5 | **Verified AAB on a real device** | `hadal-play.aab` was built on 2026-12-04 but never installed. | After B1: build AAB, `bundletool build-apks --connected-device`, install on a phone, play the first 15 minutes, check the merged manifest has no `REQUEST_INSTALL_PACKAGES`. | Dev | Open |
+| B5 | **Verified AAB on a real device** | `hadal-play.aab` was built on 2026-12-04 but never installed. | After B1: build AAB, `bundletool build-apks --connected-device`, install on a phone, play the first 15 minutes, check the merged manifest has no `REQUEST_INSTALL_PACKAGES`. Do not upload the 2026-12-04 AAB: it may have been built after a playtest build that left `runInBackground` on (fixed in `ebcdccc`; Doku's ProjectSettings reset on 2026-12-05). | Dev | Open |
 
 ## Not blockers, but must be decided before a public (production) launch
 
