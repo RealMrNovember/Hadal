@@ -41,6 +41,12 @@ namespace Hadal.Game
             get { lock (_gate) return ComputePower(); }
         }
 
+        /// <summary>Alliance Hub level: how many helps this player's requests can take.</summary>
+        public int AllianceHubLevel
+        {
+            get { lock (_gate) return HighestLevel(SocialRules.HubBuilding); }
+        }
+
         /// <summary>Core Reactor level (world map).</summary>
         public int BaseLevel
         {

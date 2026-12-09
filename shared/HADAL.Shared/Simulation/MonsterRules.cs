@@ -146,8 +146,15 @@ namespace HADAL.Shared.Simulation
         public const int SonarCapacity = 500;
         public const double SonarPerHour = 30;
 
-        public static double SonarNow(double stored, DateTimeOffset storedAt, DateTimeOffset now) =>
-            Math.Min(SonarCapacity, stored + Math.Max(0, (now - storedAt).TotalHours) * SonarPerHour);
+        /// <summary>The base sonar (docs/24): each Radar Center level adds 10 Sonar Energy capacity and 1 an hour.</summary>
+        public const string RadarBuilding = "radar_center";
+
+        public static int SonarCapacityFor(int radarLevel) => SonarCapacity + 10 * Math.Max(0, radarLevel);
+
+        public static double SonarPerHourFor(int radarLevel) => SonarPerHour + Math.Max(0, radarLevel);
+
+        public static double SonarNow(double stored, DateTimeOffset storedAt, DateTimeOffset now, int radarLevel = 0) =>
+            Math.Min(SonarCapacityFor(radarLevel), stored + Math.Max(0, (now - storedAt).TotalHours) * SonarPerHourFor(radarLevel));
 
         // --- Rewards ------------------------------------------------------------------------------
 

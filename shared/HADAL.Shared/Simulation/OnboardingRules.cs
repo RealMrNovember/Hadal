@@ -46,6 +46,20 @@ namespace HADAL.Shared.Simulation
         /// <summary>Or with this many chapter tasks claimed.</summary>
         public const int SkipChapterIndex = 3;
 
+        /// <summary>
+        /// The guide's layout version. 2 (2026-12-05) put four steps after the first gathering — Research Center, a
+        /// research, Submarine Dock, the sonar descent — so players saved past that point move on by
+        /// <see cref="StepsAddedInV2"/>.
+        /// </summary>
+        public const int GuideVersion = 2;
+
+        public const int StepsAddedAtV2 = 12;
+        public const int StepsAddedInV2 = 4;
+
+        /// <summary>Where a saved guide index belongs under the current layout.</summary>
+        public static int MigrateIndex(int index, int savedVersion) =>
+            savedVersion < 2 && index >= StepsAddedAtV2 ? index + StepsAddedInV2 : index;
+
         /// <summary>Funnel step numbers: 0 = the guide started, 1..n = step n claimed.</summary>
         public const int StartStep = 0;
 

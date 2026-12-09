@@ -48,6 +48,9 @@ namespace Hadal.Game.Mailbox
         /// <summary>A player's kingdom (docs/39): players write only within their own kingdom.</summary>
         public Func<string, string>? KingdomOf { get; set; }
 
+        /// <summary>Whether either of two players blocked the other (chat safety); their mail is refused.</summary>
+        public Func<string, string, bool>? BlockedBetween { get; set; }
+
         public static bool Handles(CommandType type) =>
             type is CommandType.ReadMail or CommandType.ClaimMail or CommandType.DeleteMail or CommandType.SendMail;
 
@@ -402,6 +405,7 @@ namespace Hadal.Game.Mailbox
                 : to == session.PublicId ? "CannotMailSelf"
                 : NameLookup?.Invoke(to) == null ? "UnknownPlayer"
                 : KingdomOf != null && KingdomOf(to) != KingdomOf(session.PublicId) ? "OtherKingdom"
+                : BlockedBetween?.Invoke(session.PublicId, to) == true ? "Blocked"
                 : null;
             if (reason == null && amounts.Count > 0)
             {

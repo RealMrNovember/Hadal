@@ -139,7 +139,7 @@ namespace Hadal.Gateway
             // Snapshot follows the ack on the same ordered outbox.
             // Chat and alliances show the account's display name.
             var name = string.IsNullOrWhiteSpace(profile?.DisplayName) ? AccountNames.Default(token.AccountId) : profile!.DisplayName;
-            return await _world.ConnectAsync(token.AccountId.ToString("N"), connection, cancellationToken, name);
+            return await _world.ConnectAsync(token.AccountId.ToString("N"), connection, cancellationToken, name, auth.Language);
         }
 
         private static async Task<byte[]?> ReceiveFrameAsync(WebSocket socket, CancellationToken cancellationToken)

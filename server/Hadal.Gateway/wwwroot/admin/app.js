@@ -667,9 +667,31 @@ async function balance(root) {
         }, "Geri yükle") : ""))))));
 }
 
-async function chat(root) {
-  const rows = await api("chat?channel=world");
-  render(root, el("h1", {}, "Sohbet · Dünya kanalı"),
+const REPORT_TR = { Spam: "Spam", Harassment: "Taciz", Hate: "Nefret söylemi", Sexual: "Cinsel içerik", Other: "Diğer" };
+
+async function chat(root, arg) {
+  const showAll = arg === "all";
+  const [rows, reports] = await Promise.all([api("chat?channel=world"), api("chat/reports" + (showAll ? "?all=true" : ""))]);
+  const resolve = (r) => {
+    const note = prompt("Çözüm notu (ör. uyarıldı, susturuldu, işlem gerekmedi):", "");
+    if (note === null) return;
+    api(`chat/reports/${r.id}/resolve`, { method: "POST", body: { resolution: note } }).then(() => { toast("Şikâyet kapatıldı."); route(); }, (e) => toast(e.message, true));
+  };
+  render(root, el("h1", {}, "Sohbet"),
+    el("h2", {}, `Oyuncu şikâyetleri (${reports.length}${showAll ? ", tümü" : " açık"})`),
+    el("p", { class: "muted" }, "Oyun içindeki Şikâyet Et düğmesinden gelir; mesajın bir kopyası saklanır. ",
+      el("a", { href: showAll ? "#/chat" : "#/chat/all" }, showAll ? "Yalnız açık olanlar" : "Kapatılanları da göster")),
+    reports.length === 0 ? el("p", { class: "muted" }, "Bekleyen şikâyet yok.") : el("table", {},
+      el("thead", {}, el("tr", {}, ["Zaman", "Şikâyet eden", "Şikâyet edilen", "Neden", "Mesaj", "Durum", ""].map((h) => el("th", {}, h)))),
+      el("tbody", {}, reports.map((r) => el("tr", {},
+        el("td", {}, fmtDate(r.createdAt)),
+        el("td", {}, r.reporterName, el("div", { class: "mono muted" }, r.reporterId)),
+        el("td", {}, r.playerName, el("div", { class: "mono muted" }, r.playerId)),
+        el("td", {}, REPORT_TR[r.reason] || r.reason),
+        el("td", {}, r.messageId === "0" ? el("span", { class: "muted" }, "(oyuncu şikâyeti)") : r.text, r.channel ? el("div", { class: "mono muted" }, r.channel) : null),
+        el("td", {}, r.resolvedAt ? el("span", { class: "pill on" }, `${r.resolvedBy}: ${r.resolution || "kapatıldı"}`) : el("span", { class: "pill off" }, "Açık")),
+        el("td", {}, r.resolvedAt ? "" : el("button", { onclick: () => resolve(r) }, "Kapat")))))),
+    el("h2", {}, "Dünya kanalı"),
     el("p", { class: "muted" }, "Son 50 mesaj, en yenisi üstte. Silinen mesaj tüm oyuncuların ekranından kalkar."),
     el("table", {},
       el("thead", {}, el("tr", {}, ["Zaman", "Oyuncu", "Mesaj", ""].map((h) => el("th", {}, h)))),

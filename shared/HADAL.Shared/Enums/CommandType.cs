@@ -88,5 +88,7 @@ namespace HADAL.Shared.Enums
         [ProtoEnum] LureTrap = 80,
         [ProtoEnum] AbyssSiege = 81,
         [ProtoEnum] Dive = 82,
+        [ProtoEnum] BlockPlayer = 83,
+        [ProtoEnum] ReportPlayer = 84,
     }
 }

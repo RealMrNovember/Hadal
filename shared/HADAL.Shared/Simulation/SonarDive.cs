@@ -32,6 +32,12 @@ namespace HADAL.Shared.Simulation
         /// <summary>Ids of the linked contacts in the next row.</summary>
         public int[] Next = Array.Empty<int>();
 
+        /// <summary>A zone hazard on this contact (docs/07): a current, or an ambush on a fight.</summary>
+        public SonarHazard Hazard;
+
+        /// <summary>Dark water: the contact is not seen from the row above; only a ping or arriving shows what it is.</summary>
+        public bool Dark;
+
         public int Id => SonarChart.NodeId(Row, Index);
     }
 
@@ -126,6 +132,7 @@ namespace HADAL.Shared.Simulation
             for (var row = 0; row < depth; row++)
                 Link(rows[row], rows[row + 1], ref rng);
 
+            AddHazards(chapter, seed, rows);
             return new SonarChart { Chapter = chapter, Seed = seed, Rows = rows };
         }
 
@@ -181,6 +188,30 @@ namespace HADAL.Shared.Simulation
                 ventPlaced = true;
                 if (chapter > 0 && !nodes.Any(n => n.Kind is SonarNodeKind.Battle or SonarNodeKind.Elite))
                     nodes[0].Kind = SonarNodeKind.Battle;
+            }
+        }
+
+        /// <summary>
+        /// Zone hazards (docs/07), drawn from their own stream so a chart's shape does not change with them: currents from
+        /// chapter 2, ambushes from chapter 4, dark-water rows from chapter 6, more of each the deeper the chapter.
+        /// </summary>
+        private static void AddHazards(int chapter, int seed, SonarNode[][] rows)
+        {
+            if (chapter < DiveRules.CurrentsFromChapter)
+                return;
+            var rng = new SplitMix(unchecked((ulong)(uint)seed * 0xD6E8FEB86659FD93UL ^ (ulong)(chapter + 7) * 0x94D049BB133111EBUL));
+            var depth = rows.Length - 1;
+            for (var row = 1; row < depth; row++)
+            {
+                var dark = chapter >= DiveRules.DarkFromChapter && row >= 3 && rng.Next(100) < 15 + 3 * chapter;
+                foreach (var node in rows[row])
+                {
+                    node.Dark = dark;
+                    if (node.Kind == SonarNodeKind.Battle && chapter >= DiveRules.AmbushFromChapter && rng.Next(100) < 10 + 3 * chapter)
+                        node.Hazard = SonarHazard.Ambush;
+                    else if (node.Kind is SonarNodeKind.Encounter or SonarNodeKind.Wreck or SonarNodeKind.Vent && rng.Next(100) < 10 + 2 * chapter)
+                        node.Hazard = SonarHazard.Current;
+                }
             }
         }
 
@@ -241,6 +272,114 @@ namespace HADAL.Shared.Simulation
 
         /// <summary>Hull lost on each step down: deeper chapters wear the hull faster.</summary>
         public static int PressureCost(int chapter) => chapter <= 0 ? 1 : 2 + chapter / 2;
+
+        // --- The submarine (docs/07): the Submarine Dock is the dive submarine --------------------------------------
+
+        public const string DockId = "submarine_dock";
+
+        /// <summary>Hull per Dock level (bounded so fights stay about routes and power, not raw hull).</summary>
+        public const int HullPerDockLevel = 2;
+
+        /// <summary>Metres the hull is rated to with no Dock, and per Dock level.</summary>
+        public const int DepthRatingBase = 6000;
+        public const int DepthPerDockLevel = 250;
+
+        /// <summary>Every step below the rating costs one more hull per this many metres too deep.</summary>
+        public const int OverpressureMetres = 100;
+
+        /// <summary>What a Dock level gives the dive: hull, pings, cargo share and the depth it is rated to.</summary>
+        public static SubmarineStats Submarine(int dockLevel) => Submarine(dockLevel, SubmarineRefit.None);
+
+        /// <summary>The submarine with its refit: the refit's bonus grows with every refit tier (one per 10 Dock levels).</summary>
+        public static SubmarineStats Submarine(int dockLevel, SubmarineRefit refit)
+        {
+            var level = Math.Max(0, dockLevel);
+            var tier = RefitTier(level);
+            var pings = Pings + level / 10 + (refit == SubmarineRefit.Scout ? ScoutPingsPerTier * tier : 0);
+            var cargo = 100 + 2 * level + (refit == SubmarineRefit.Hauler ? HaulerCargoPerTier * tier : 0);
+            var rating = DepthRatingBase + DepthPerDockLevel * level + (refit == SubmarineRefit.Bathyscaphe ? BathyscapheDepthPerTier * tier : 0);
+            return new SubmarineStats(HullMax + HullPerDockLevel * level, pings, cargo, rating);
+        }
+
+        // --- Refits (docs/07): from Dock Lv.10 the submarine specialises; the bonus grows every 10 Dock levels ---------
+
+        public const int RefitFromLevel = 10;
+        public const int RefitLevelsPerTier = 10;
+        public const int ScoutPingsPerTier = 1;
+        public const int HaulerCargoPerTier = 10;
+        public const int BathyscapheDepthPerTier = 400;
+
+        /// <summary>Hadalite to change an existing refit (the first one is free).</summary>
+        public const int RefitChangeHadalite = 50;
+
+        /// <summary>Refit tier at a Dock level: 0 below Lv.10, then one more every 10 levels.</summary>
+        public static int RefitTier(int dockLevel) => dockLevel < RefitFromLevel ? 0 : dockLevel / RefitLevelsPerTier;
+
+        public static bool IsRefit(int value) => value is (int)SubmarineRefit.Scout or (int)SubmarineRefit.Hauler or (int)SubmarineRefit.Bathyscaphe;
+
+        /// <summary>Metres at a row: the descent runs from the twilight zone to 6,000 m, chapters 500 m each from 6,000 m.</summary>
+        public static int DepthAt(int chapter, int row)
+        {
+            if (chapter <= 0)
+                return 200 + row * (DepthRatingBase - 200) / DescentRows;
+            var top = 6000 + (chapter - 1) * 500;
+            var bottom = chapter >= 10 ? 10935 : top + 500;
+            return top + row * (bottom - top) / 10;
+        }
+
+        // --- Zone finds (docs/07): every depth zone's wrecks hold something of their own ---------------------------
+
+        /// <summary>Chance a deep salvage of a wreck turns up the zone's find (chapters 1-10, rewarded runs).</summary>
+        public const int ZoneFindPercent = 35;
+
+        /// <summary>The zone's find: an item (chest or hero cards) and some Hadalite. Lost if the hull sinks.</summary>
+        public static ZoneFind FindOf(int chapter) => chapter switch
+        {
+            1 => new ZoneFind("chest_bronze", 1, 5),
+            2 => new ZoneFind("chest_bronze", 1, 7),
+            3 => new ZoneFind("card_common", 2, 9),
+            4 => new ZoneFind("chest_silver", 1, 11),
+            5 => new ZoneFind("card_rare", 1, 13),
+            6 => new ZoneFind("chest_silver", 2, 15),
+            7 => new ZoneFind("card_rare", 2, 17),
+            8 => new ZoneFind("chest_gold", 1, 19),
+            9 => new ZoneFind("card_epic", 1, 21),
+            10 => new ZoneFind("chest_gold", 2, 25),
+            _ => default
+        };
+
+        /// <summary>Whether this wreck holds the zone's find: fixed by the run's seed so a retried command cannot reroll it.</summary>
+        public static bool HoldsFind(int seed, int chapter, int node)
+        {
+            if (chapter < 1 || chapter > 10)
+                return false;
+            var rng = new SplitMix(unchecked((ulong)(uint)seed * 0xA24BAED4963EE407UL ^ (ulong)(uint)(node + 1) * 0x9FB21C651E98DF25UL ^ (ulong)chapter));
+            return rng.Next(100) < ZoneFindPercent;
+        }
+
+        // --- Zone hazards ----------------------------------------------------------------------------------------------
+
+        public const int CurrentsFromChapter = 2;
+        public const int AmbushFromChapter = 4;
+        public const int DarkFromChapter = 6;
+
+        /// <summary>Hull a strong current costs on arrival, on top of the pressure.</summary>
+        public const int CurrentHull = 3;
+
+        /// <summary>An ambush hits harder (percent of the damage) and its hunter carries more (percent of the cargo).</summary>
+        public const int AmbushDamagePercent = 125;
+        public const int AmbushCargoPercent = 150;
+
+        /// <summary>Hull a step to <paramref name="node"/> costs before any fight: pressure, overpressure and a current.</summary>
+        public static int StepPressure(int chapter, SonarNode node, int rating) =>
+            StepPressure(chapter, node.Row, rating) + (node.Hazard == SonarHazard.Current ? CurrentHull : 0);
+
+        /// <summary>Extra hull lost per step at <paramref name="depth"/> by a hull rated to <paramref name="rating"/>.</summary>
+        public static int Overpressure(int depth, int rating) =>
+            depth <= rating ? 0 : (depth - rating + OverpressureMetres - 1) / OverpressureMetres;
+
+        /// <summary>Hull a step down to <paramref name="row"/> costs before any fight: the chapter's pressure plus overpressure.</summary>
+        public static int StepPressure(int chapter, int row, int rating) => PressureCost(chapter) + Overpressure(DepthAt(chapter, row), rating);
 
         /// <summary>The enemy strength of a row: the stage's recommended power, the boss's on the last row.</summary>
         public static long EnemyPower(ExpeditionCatalogData expedition, ExpeditionChapterData chapter, int row, bool elite)
@@ -361,5 +500,61 @@ namespace HADAL.Shared.Simulation
 
         /// <summary>0 ≤ value &lt; max.</summary>
         public int Next(int max) => max <= 1 ? 0 : (int)(NextULong() % (ulong)max);
+    }
+
+    /// <summary>The dive submarine built at the Submarine Dock (docs/07).</summary>
+    public readonly struct SubmarineStats
+    {
+        public SubmarineStats(int hullMax, int pings, int cargoPercent, int depthRating)
+        {
+            HullMax = hullMax;
+            Pings = pings;
+            CargoPercent = cargoPercent;
+            DepthRating = depthRating;
+        }
+
+        public int HullMax { get; }
+        public int Pings { get; }
+
+        /// <summary>Cargo hold as a share of the base haul: 100 with no Dock.</summary>
+        public int CargoPercent { get; }
+
+        public int DepthRating { get; }
+    }
+
+    /// <summary>A depth zone's wreck find (docs/07).</summary>
+    public readonly struct ZoneFind
+    {
+        public ZoneFind(string itemId, int count, int hadalite)
+        {
+            ItemId = itemId;
+            Count = count;
+            Hadalite = hadalite;
+        }
+
+        public string ItemId { get; }
+        public int Count { get; }
+        public int Hadalite { get; }
+        public bool Exists => !string.IsNullOrEmpty(ItemId);
+    }
+
+    /// <summary>The submarine's specialisation chosen at the Dock (docs/07).</summary>
+    public enum SubmarineRefit
+    {
+        None = 0,
+        /// <summary>More sonar pings.</summary>
+        Scout = 1,
+        /// <summary>A bigger cargo hold.</summary>
+        Hauler = 2,
+        /// <summary>A deeper depth rating.</summary>
+        Bathyscaphe = 3
+    }
+
+    /// <summary>Zone hazards on a sonar contact (docs/07).</summary>
+    public enum SonarHazard
+    {
+        None = 0,
+        Current = 1,
+        Ambush = 2
     }
 }

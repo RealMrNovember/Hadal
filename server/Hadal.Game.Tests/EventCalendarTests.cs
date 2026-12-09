@@ -399,6 +399,36 @@ namespace Hadal.Game.Tests
         }
 
         [Fact]
+        public async Task The_handshake_language_makes_the_first_event_list_one_language()
+        {
+            var world = await StartedWorld();
+            world.Events.RunCalendarNow(_clock.UtcNow);
+            var session = await world.ConnectAsync("cal-hs", new RecordingConnection(), default, "cal-hs", "tr");
+            Assert.Equal("tr", session.Language);
+            var list = world.Events.ListFor(session, _clock.UtcNow);
+            Assert.Equal("Derinlik Yarışı", Assert.Single(list.Events.First(e => e.ScheduleId == DefaultSchedules.DepthRace).Title).Text);
+            Assert.All(list.Events, e => Assert.Single(e.Title));
+
+            // Choices without a language keep it; a language switch in game replaces it.
+            void Prefs(string lang)
+            {
+                var prefs = new SetNotificationPrefsCommand { CommandId = Guid.NewGuid().ToString("N"), Prefs = new NotificationPrefsDto { Language = lang } };
+                world.HandleCommand(session, EnvelopeBuilder.WrapCommand(prefs, CommandType.SetNotificationPrefs, TestSupport.Serializer.Serialize(prefs)));
+            }
+            Prefs(string.Empty);
+            Assert.Equal("tr", session.Language);
+            Prefs("de");
+            Assert.Equal("de", session.Language);
+
+            // A reconnect's handshake wins over the saved choice; empty or malformed codes change nothing.
+            await world.ConnectAsync("cal-hs", new RecordingConnection(), default, "cal-hs", "ja");
+            Assert.Equal("ja", session.Language);
+            await world.ConnectAsync("cal-hs", new RecordingConnection(), default, "cal-hs", "<script>");
+            await world.ConnectAsync("cal-hs", new RecordingConnection(), default, "cal-hs", null);
+            Assert.Equal("ja", session.Language);
+        }
+
+        [Fact]
         public void Calendar_days_split_entries_by_local_day()
         {
             var now = Utc(2026, 10, 28, 22, 30).ToUnixTimeMilliseconds();

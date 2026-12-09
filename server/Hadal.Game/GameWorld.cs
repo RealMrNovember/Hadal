@@ -107,7 +107,8 @@ namespace Hadal.Game
             {
                 NameLookup = NameOf,
                 AllianceIdOf = Social.AllianceIdOf,
-                KingdomOf = id => Kingdoms.KingdomOf(id) ?? Map.WorldId
+                KingdomOf = id => Kingdoms.KingdomOf(id) ?? Map.WorldId,
+                BlockedBetween = Social.IsBlockedBetween
             };
             // Alliance notices by mail (leader handover); sent off the hub's lock.
             Social.MailTo = (ids, title, body) => _ = Task.Run(() => Mail.SendAsync(ids,
@@ -578,7 +579,7 @@ namespace Hadal.Game
         }
 
         public async Task<PlayerSession> ConnectAsync(string identityKey, IClientConnection connection, CancellationToken cancellationToken,
-            string? displayName = null)
+            string? displayName = null, string? language = null)
         {
             if (string.IsNullOrWhiteSpace(identityKey))
                 throw new ArgumentException("Identity key (account id) is required.", nameof(identityKey));
@@ -613,6 +614,7 @@ namespace Hadal.Game
                 }
 
                 session.DisplayName = string.IsNullOrWhiteSpace(displayName) ? "Diver" : displayName;
+                session.UseClientLanguage(language); // before the snapshot, so the first event list is in it
                 session.ApplyOfflineHelps(Social.TakeOfflineHelps(session.PublicId), now);
                 Social.PrepareSession(session, now); // alliance research bonuses before the snapshot
 

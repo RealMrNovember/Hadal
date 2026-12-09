@@ -69,5 +69,8 @@ namespace HADAL.Shared.DTOs
 
         /// <summary>"gather" or "attack" (then NodeType/NodeLevel name the monster).</summary>
         [ProtoMember(20)] public string Kind { get; set; } = "gather";
+
+        /// <summary>A PvP team (attack, scout, reinforce, rally): the base or place it is headed for, by name.</summary>
+        [ProtoMember(21)] public string TargetName { get; set; } = string.Empty;
     }
 }

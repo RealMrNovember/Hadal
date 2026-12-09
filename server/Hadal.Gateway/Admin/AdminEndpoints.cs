@@ -14,6 +14,7 @@ namespace Hadal.Gateway.Admin
     /// <param name="Packages">True: each resource goes to the bag as a package; false: straight to the wallet (past the cap).</param>
     public sealed record GrantRequest(Dictionary<string, long> Amounts, string Note, bool Packages = false, Dictionary<string, int>? Items = null);
     public sealed record BanRequest(int Hours, string Reason);
+    public sealed record ResolveReportRequest(string? Resolution);
     public sealed record PurchaseRequest(string PackId, string Note);
     /// <param name="Level">When set, the points become that level's threshold; otherwise <paramref name="Points"/> are used.</param>
     public sealed record VipRequest(long? Points, int? Level, string Note);
@@ -294,6 +295,26 @@ namespace Hadal.Gateway.Admin
                 var deleted = world.Social.DeleteChat(id, clock.UtcNow);
                 await store.AuditAsync(me.Username, "chat.delete", id.ToString(), deleted ? string.Empty : "not found", AdminAuth.ClientIp(http), ct);
                 return deleted ? Results.Ok(new { ok = true }) : Results.NotFound();
+            }).RequireAdmin(AdminRoles.GameMaster);
+
+            // Player reports from the in-app Report button (Play user-generated content policy).
+            api.MapGet("/chat/reports", async (AdminPrincipal _, bool? all, GameWorld world, CancellationToken ct) =>
+                Results.Ok((await world.Social.ReportsAsync(all == true, 200, ct)).Select(r => new
+                {
+                    id = r.Id.ToString(), r.ReporterId, r.ReporterName, r.PlayerId, r.PlayerName, messageId = r.MessageId.ToString(), r.Channel, r.Text,
+                    reason = ((HADAL.Shared.Simulation.ReportReason)r.Reason).ToString(), r.CreatedAt, r.ResolvedAt, r.ResolvedBy, r.Resolution
+                })))
+                .RequireAdmin(AdminRoles.Viewer);
+
+            api.MapPost("/chat/reports/{id:long}/resolve", async (AdminPrincipal me, long id, ResolveReportRequest request, HttpContext http, GameWorld world,
+                IClock clock, IAdminStore store, CancellationToken ct) =>
+            {
+                var note = (request.Resolution ?? string.Empty).Trim();
+                if (note.Length > 200)
+                    note = note[..200];
+                var resolved = await world.Social.ResolveReportAsync(id, me.Username, note, clock.UtcNow, ct);
+                await store.AuditAsync(me.Username, "chat.report.resolve", id.ToString(), resolved ? note : "not found", AdminAuth.ClientIp(http), ct);
+                return resolved ? Results.Ok(new { ok = true }) : Results.NotFound();
             }).RequireAdmin(AdminRoles.GameMaster);
 
             // --- Alliance polls and time-slot votes (docs/29 Â§5) -------------------------------

@@ -13,6 +13,7 @@
 #   unity.sh android       development APK in artifacts/build/ (needs the android editor image)
 #   unity.sh play-key      one-time: create the Google Play upload key in the hadal_play_signing volume
 #   unity.sh linux         Linux development player for headless playtests in artifacts/build/linux/
+#   unity.sh linux-shots   Linux non-development player for store screenshots in artifacts/build/linux-shots/
 #   unity.sh play          Google Play AAB (upload-key signed, target API 36, no OTA) in artifacts/build/
 #   unity.sh shell         bash inside the editor container
 #
@@ -188,6 +189,14 @@ case "${1:-}" in
     TARGET=(-buildTarget Linux64)
     run unity-editor -batchmode -nographics -quit -projectPath /project "${TARGET[@]}" \
       -executeMethod Hadal.EditorTools.HadalBuild.BuildLinuxPlaytest -logFile /project/artifacts/exec.log \
+      || { grep -E "error CS|Exception|executeMethod" "${ARTIFACTS}/exec.log" | head -30; exit 1; }
+    grep -E "^\[Hadal\]" "${ARTIFACTS}/exec.log" || true
+    ;;
+  linux-shots)
+    # Non-development Linux player for store screenshots (no dev console or watermark) → artifacts/build/linux-shots/
+    TARGET=(-buildTarget Linux64)
+    run unity-editor -batchmode -nographics -quit -projectPath /project "${TARGET[@]}" \
+      -executeMethod Hadal.EditorTools.HadalBuild.BuildLinuxStoreShots -logFile /project/artifacts/exec.log \
       || { grep -E "error CS|Exception|executeMethod" "${ARTIFACTS}/exec.log" | head -30; exit 1; }
     grep -E "^\[Hadal\]" "${ARTIFACTS}/exec.log" || true
     ;;

@@ -50,6 +50,9 @@ namespace HADAL.Shared.Protocol
         /// <summary>Prefix of one new chat line (<c>ChatMessageDto</c>), followed by its id.</summary>
         public const string ChatMessage = Chat + "msg:";
 
+        /// <summary>The players this player has blocked (<c>ChatBlocksDto</c>), sent on login and after every change.</summary>
+        public const string ChatBlocks = Chat + "blocks";
+
         /// <summary>Bases around the tile the player looks at on the world map (<c>WorldViewDto</c>).</summary>
         public const string WorldView = "world:view";
 

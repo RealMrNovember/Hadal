@@ -50,6 +50,25 @@ namespace HADAL.Shared.Simulation
 
         /// <summary>A ballot with no, unknown or repeated options, or several on a single-choice poll.</summary>
         InvalidVote = 33,
+
+        /// <summary>One of the two players has blocked the other (private lines, mail).</summary>
+        Blocked = 34,
+
+        /// <summary>The reported line is not (or no longer) one the reporter can read.</summary>
+        UnknownMessage = 35,
+        AlreadyReported = 36,
+        TooManyReports = 37,
+        TooManyBlocks = 38,
+    }
+
+    /// <summary>Why a line or player is reported (docs/25 §safety). Values are a wire contract.</summary>
+    public enum ReportReason
+    {
+        Spam = 0,
+        Harassment = 1,
+        Hate = 2,
+        Sexual = 3,
+        Other = 4,
     }
 
     /// <summary>Chat channels. Values are a wire contract.</summary>
@@ -330,6 +349,12 @@ namespace HADAL.Shared.Simulation
         }
 
         /// <summary>Seconds one help takes off a construction of <paramref name="totalSeconds"/>.</summary>
+        /// <summary>The base building that makes a member's requests worth more helps (docs/24).</summary>
+        public const string HubBuilding = "alliance_hub";
+
+        /// <summary>Helps one request can take: the catalog's base, one more for every 5 Alliance Hub levels of its owner.</summary>
+        public static int MaxHelps(AllianceCatalogData rules, int hubLevel) => Math.Max(1, rules.maxHelps) + Math.Max(0, hubLevel) / 5;
+
         public static int HelpSeconds(AllianceCatalogData rules, int totalSeconds) =>
             Math.Max(Math.Max(1, rules.helpMinSeconds), totalSeconds * Math.Max(0, rules.helpPercent) / 100);
     }

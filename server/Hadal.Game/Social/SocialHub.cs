@@ -41,6 +41,9 @@ namespace Hadal.Game.Social
             public int TotalSeconds { get; init; }
             public DateTimeOffset EndsAt { get; set; }
             public HashSet<string> HelpedBy { get; } = new(StringComparer.Ordinal);
+
+            /// <summary>Helps this request can take (its owner's Alliance Hub when it was asked).</summary>
+            public int MaxHelps { get; init; } = 1;
         }
 
         private readonly object _gate = new();
@@ -113,7 +116,8 @@ namespace Hadal.Game.Social
             or CommandType.AnswerInvite or CommandType.AnswerApplication or CommandType.SetAllianceInfo or CommandType.ViewAllianceLog
             or CommandType.BuyAllianceItem or CommandType.CollectAllianceGift or CommandType.DonateAllianceResearch
             or CommandType.SetResearchFocus or CommandType.ViewAllianceRanking
-            or CommandType.CreateAlliancePoll or CommandType.VoteAlliancePoll or CommandType.CloseAlliancePoll;
+            or CommandType.CreateAlliancePoll or CommandType.VoteAlliancePoll or CommandType.CloseAlliancePoll
+            or CommandType.BlockPlayer or CommandType.ReportPlayer;
 
         /// <summary>Loads alliances and recent chat. Call once at startup, after the schema exists.</summary>
         public async Task InitializeAsync(CancellationToken cancellationToken)
@@ -151,6 +155,7 @@ namespace Hadal.Game.Social
             _logger.LogInformation("Social hub: {Alliances} alliances, {Members} members, {Lines} chat lines.", alliances.Count, members.Count, chat.Count);
             await LoadDocsAsync(cancellationToken);
             await LoadPollsAsync(cancellationToken);
+            await LoadBlocksAsync(cancellationToken);
         }
 
         // --- Sessions -----------------------------------------------------------------------------
@@ -191,7 +196,8 @@ namespace Hadal.Game.Social
                     CoinsChange(session.PublicId, now),
                     GiftsChange(session.PublicId, now),
                     ResearchChange(session.PublicId, now),
-                    PollsChange(session.PublicId, now)
+                    PollsChange(session.PublicId, now),
+                    BlocksChange(session.PublicId)
                 }, now);
             }
         }
@@ -302,6 +308,12 @@ namespace Hadal.Game.Social
                     case CommandType.CloseAlliancePoll when TryDeserialize(envelope.Payload, out CloseAlliancePollCommand? close):
                         Done(session, close!.CommandId, close.ClientSequence, ClosePoll(session, close, now), now);
                         break;
+                    case CommandType.BlockPlayer when TryDeserialize(envelope.Payload, out BlockPlayerCommand? block):
+                        Done(session, block!.CommandId, block.ClientSequence, SetBlock(session, block, now), now);
+                        break;
+                    case CommandType.ReportPlayer when TryDeserialize(envelope.Payload, out ReportPlayerCommand? report):
+                        Done(session, report!.CommandId, report.ClientSequence, Report(session, report, now), now);
+                        break;
                     default:
                         session.Acknowledge(envelope.CommandId, envelope.ClientSequence, "MalformedCommand", now);
                         break;
@@ -325,6 +337,8 @@ namespace Hadal.Game.Social
                 var target = command.TargetId ?? string.Empty;
                 if (target.Length == 0 || target == session.PublicId || NameOf(target).Length == 0)
                     return SocialRejectReason.UnknownPlayer;
+                if (EitherBlocks(session.PublicId, target))
+                    return SocialRejectReason.Blocked;
                 channel = PrivateChannel(session.PublicId, target);
             }
             else if (command.Channel == (int)ChatChannel.Alliance)
@@ -350,6 +364,7 @@ namespace Hadal.Game.Social
             var mentioned = command.Channel == (int)ChatChannel.Private ? new List<string> { command.TargetId! }
                 : PushNotifications.PushService.Mentions(text, alliance?.Members.Select(m => (m.PlayerId, NameOf(m.PlayerId))) ?? Enumerable.Empty<(string, string)>());
             mentioned.Remove(session.PublicId);
+            mentioned.RemoveAll(id => Blocks(id, session.PublicId));
             if (mentioned.Count > 0)
                 PushTo?.Invoke(mentioned, PushNotifications.PushKind.ChatMention, session.DisplayName);
             return SocialRejectReason.None;
@@ -734,7 +749,8 @@ namespace Hadal.Game.Social
                 DefinitionId = job.Value.DefinitionId,
                 TargetLevel = job.Value.TargetLevel,
                 TotalSeconds = job.Value.TotalSeconds,
-                EndsAt = job.Value.EndsAt
+                EndsAt = job.Value.EndsAt,
+                MaxHelps = SocialRules.MaxHelps(Catalog.Alliance, session.AllianceHubLevel)
             };
             _help[request.Id] = request;
             session.RecordEvent("helpAsk", 1, now);
@@ -784,7 +800,7 @@ namespace Hadal.Game.Social
                 request.EndsAt = request.EndsAt.AddSeconds(-seconds);
                 request.HelpedBy.Add(helperId);
                 helped++;
-                if (request.HelpedBy.Count >= Math.Max(1, rules.maxHelps))
+                if (request.HelpedBy.Count >= Math.Max(1, request.MaxHelps))
                     _help.Remove(request.Id);
             }
 
@@ -822,6 +838,7 @@ namespace Hadal.Game.Social
                 _names.Remove(playerId);
                 _offlineHelps.Remove(playerId);
                 _lastChat.Remove(playerId);
+                ForgetBlocks(playerId);
             }
         }
 
@@ -936,7 +953,11 @@ namespace Hadal.Game.Social
                 Payload = _serializer.Serialize(ToDto(line))
             };
             foreach (var reader in Readers(line.Channel))
+            {
+                if (!line.IsSystem && Blocks(reader.PublicId, line.SenderId))
+                    continue;
                 reader.Push(new List<EntityChangeDto> { change }, now);
+            }
         }
 
         private void SystemMessage(Alliance alliance, string key, string argument, DateTimeOffset now)
@@ -1003,7 +1024,10 @@ namespace Hadal.Game.Social
             {
                 EntityId = EntityIds.ChatHistory,
                 Kind = EntityChangeKind.Update,
-                Payload = _serializer.Serialize(new ChatHistoryDto { Messages = lines.OrderBy(l => l.Id).Select(ToDto).ToArray() })
+                Payload = _serializer.Serialize(new ChatHistoryDto
+                {
+                    Messages = lines.Where(l => l.IsSystem || !Blocks(playerId, l.SenderId)).OrderBy(l => l.Id).Select(ToDto).ToArray()
+                })
             };
         }
 
@@ -1087,7 +1111,7 @@ namespace Hadal.Game.Social
                     BuildingDefinitionId = r.DefinitionId,
                     TargetLevel = r.TargetLevel,
                     Helps = r.HelpedBy.Count,
-                    MaxHelps = Catalog.Alliance.maxHelps,
+                    MaxHelps = r.MaxHelps,
                     HelpedByMe = r.HelpedBy.Contains(playerId),
                     Kind = r.Kind
                 }).ToArray();

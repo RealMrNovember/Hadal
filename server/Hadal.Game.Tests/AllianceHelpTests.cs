@@ -153,6 +153,37 @@ namespace Hadal.Game.Tests
         }
 
         [Fact]
+        public async Task An_alliance_hub_lets_a_request_take_more_helps()
+        {
+            var team = await Alliance("hhub", 13);
+            var owner = team[0].S;
+            owner.StateForTests.Buildings.Add(new PlacedBuilding { BuildingId = "bhub", DefinitionId = SocialRules.HubBuilding, Ring = 3, Sector = 0, Level = 10 });
+            Heal(owner, 100_000);
+            Ask(owner, HelpKinds.Heal);
+            Assert.Equal(12, Assert.Single(Latest<HelpListDto>(team[1].C, EntityIds.AllianceHelp).Requests).MaxHelps);
+
+            for (var i = 1; i <= 12; i++)
+            {
+                HelpAll(team[i].S);
+                Assert.Equal(CommandResultCode.Accepted, LastAck(team[i].C).Result);
+            }
+
+            HelpAll(team[12].S);
+            Assert.Equal(nameof(SocialRejectReason.NothingToHelp), LastAck(team[12].C).Reason);
+        }
+
+        [Fact]
+        public void The_radar_center_raises_sonar_capacity_and_refill()
+        {
+            Assert.Equal(MonsterRules.SonarCapacity, MonsterRules.SonarCapacityFor(0));
+            Assert.Equal(600, MonsterRules.SonarCapacityFor(10));
+            var start = DateTimeOffset.UnixEpoch;
+            Assert.Equal(MonsterRules.SonarPerHour, MonsterRules.SonarNow(0, start, start.AddHours(1)));
+            Assert.Equal(MonsterRules.SonarPerHour + 10, MonsterRules.SonarNow(0, start, start.AddHours(1), 10));
+            Assert.Equal(600, MonsterRules.SonarNow(590, start, start.AddHours(5), 10));
+        }
+
+        [Fact]
         public async Task Nobody_helps_themselves_or_helps_twice()
         {
             var team = await Alliance("hself", 2);

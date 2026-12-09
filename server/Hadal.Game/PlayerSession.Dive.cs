@@ -62,6 +62,10 @@ namespace Hadal.Game
                         reject = ChooseDive(run, command.Choice, now, out step, out paid);
                     break;
 
+                case DiveActions.Refit:
+                    reject = Refit(command.Node, now);
+                    break;
+
                 case DiveActions.Surface:
                     if (run is not { Active: true })
                         reject = "NoDive";
@@ -84,7 +88,7 @@ namespace Hadal.Game
                 return;
             }
 
-            if (command.Action != DiveActions.View && _state.Dive != null)
+            if (command.Action is not (DiveActions.View or DiveActions.Refit) && _state.Dive != null)
                 _state.Dive.Step++;
             _state.IsDirty = true;
             var changes = new List<EntityChangeDto>
@@ -110,6 +114,36 @@ namespace Hadal.Game
             }
 
             SendDelta(now, changes);
+        }
+
+        /// <summary>
+        /// Chooses the submarine's refit at the Dock (docs/07): from Dock Lv.10, not during a dive; the first choice is free
+        /// and a change costs Hadalite.
+        /// </summary>
+        private string? Refit(int value, DateTimeOffset now)
+        {
+            if (!DiveRules.IsRefit(value))
+                return "MalformedCommand";
+            if (_state.Dive is { Active: true })
+                return "DiveUnderWay";
+            if (HighestLevel(DiveRules.DockId) < DiveRules.RefitFromLevel)
+                return "DockTooLow";
+            var refit = (SubmarineRefit)value;
+            if (refit == _state.SubmarineRefit)
+                return "AlreadyRefitted";
+            if (_state.SubmarineRefit != SubmarineRefit.None)
+            {
+                var hadalite = _state.Wallet.TryGetValue(ResourceType.Hadalite, out var h) ? h : 0;
+                if (hadalite < DiveRules.RefitChangeHadalite)
+                    return "NotEnoughResources";
+                var before = WalletSnapshot();
+                _state.Wallet[ResourceType.Hadalite] = hadalite - DiveRules.RefitChangeHadalite;
+                LogWalletDelta("refit", before, now);
+                _walletDirty = true;
+            }
+
+            _state.SubmarineRefit = refit;
+            return null;
         }
 
         private string? StartDive(int chapterNumber, DateTimeOffset now)
@@ -140,10 +174,12 @@ namespace Hadal.Game
             }
 
             var seed = Random.Shared.Next(1, int.MaxValue);
+            // The submarine is the one at the Dock when the run starts; an upgrade mid-dive helps the next run.
+            var sub = DiveRules.Submarine(HighestLevel(DiveRules.DockId), _state.SubmarineRefit);
             var run = new DiveRun
             {
-                Active = true, Chapter = chapterNumber, Seed = seed, Node = SonarChart.StartId, Hull = DiveRules.HullMax,
-                Pings = DiveRules.Pings, Rewarded = rewarded
+                Active = true, Chapter = chapterNumber, Seed = seed, Node = SonarChart.StartId, Hull = sub.HullMax, HullMax = sub.HullMax,
+                Pings = sub.Pings, DepthRating = sub.DepthRating, CargoPercent = sub.CargoPercent, Rewarded = rewarded
             };
             _state.Dive = run;
             Record("dive");
@@ -165,16 +201,27 @@ namespace Hadal.Game
 
             var expedition = _catalog.Expedition;
             var chapter = ExpeditionRules.Chapter(expedition, run.Chapter);
-            var pressure = DiveRules.PressureCost(run.Chapter);
+            var pressure = DiveRules.StepPressure(run.Chapter, to, run.DepthRating);
             var hullBefore = run.Hull;
             run.Node = target;
             run.Revealed.Add(target);
             run.Hull = Math.Max(0, run.Hull - pressure);
             step = new DiveEventDto { Kind = (int)to.Kind, Node = target, HullBefore = hullBefore, Pressure = pressure, Species = to.Species };
 
-            // Reaching a row counts its stage as cleared (the boss row only on a win).
+
+            // Reaching a row counts its stage as cleared (the boss row only on a win), even when the hull gives out there.
             if (run.Chapter > 0 && to.Kind != SonarNodeKind.Boss)
                 _state.ExpeditionCleared = Math.Max(_state.ExpeditionCleared, ExpeditionRules.Index(expedition, run.Chapter, to.Row) + 1);
+
+            // Crushed by pressure on arrival: a hull rated too shallow gives out before the contact can be fought or used.
+            if (run.Hull <= 0)
+            {
+                step.HullAfter = 0;
+                step.Outcome = DiveOutcomes.Sunk;
+                run.Pending = false;
+                paid = EndDive(run, DiveEnds.Sunk, now);
+                return null;
+            }
 
             switch (to.Kind)
             {
@@ -188,6 +235,8 @@ namespace Hadal.Game
                         enemy = chapter!.powerBoss;
                     var rng = DiveRules.StepRng(run.Seed, target, 1);
                     var damage = DiveRules.RolledDamage(power, enemy, to.Kind, ref rng);
+                    if (to.Hazard == SonarHazard.Ambush)
+                        damage = damage * DiveRules.AmbushDamagePercent / 100;
                     var rounds = DiveRules.Rounds(damage, run.Hull, ref rng);
                     run.Hull = Math.Max(0, run.Hull - rounds.Sum(r => r.hullLoss));
                     step.EnemyPower = enemy;
@@ -210,12 +259,12 @@ namespace Hadal.Game
                         return null;
                     }
 
-                    step.Found = AddCargo(run, to.Kind, bold: false);
+                    step.Found = AddCargo(run, to.Kind, bold: false, to.Hazard == SonarHazard.Ambush ? DiveRules.AmbushCargoPercent : 100);
                     break;
                 }
 
                 case SonarNodeKind.Vent:
-                    run.Hull = Math.Min(DiveRules.HullMax, run.Hull + DiveRules.VentRepair);
+                    run.Hull = Math.Min(run.HullMax, run.Hull + DiveRules.VentRepair);
                     step.Outcome = DiveOutcomes.Repaired;
                     break;
 
@@ -293,6 +342,9 @@ namespace Hadal.Game
                 case DiveChoices.Deep:
                     run.Hull = Math.Max(0, run.Hull - DiveRules.DeepSalvageHull);
                     step.Found = AddCargo(run, node.Kind, bold: true);
+                    // Deep in a wreck: the zone's own find, if this wreck holds it (docs/07).
+                    if (run.Rewarded && node.Kind == SonarNodeKind.Wreck && DiveRules.HoldsFind(run.Seed, run.Chapter, node.Id))
+                        step.Found = step.Found.Concat(AddFind(run)).ToArray();
                     break;
             }
 
@@ -311,8 +363,23 @@ namespace Hadal.Game
             return null;
         }
 
+        /// <summary>Puts the zone's find aboard: the item with the finds, the Hadalite with the cargo.</summary>
+        private static RewardEntryDto[] AddFind(DiveRun run)
+        {
+            var find = DiveRules.FindOf(run.Chapter);
+            if (!find.Exists)
+                return Array.Empty<RewardEntryDto>();
+            run.Finds[find.ItemId] = (run.Finds.TryGetValue(find.ItemId, out var had) ? had : 0) + find.Count;
+            run.Cargo[ResourceType.Hadalite] = (run.Cargo.TryGetValue(ResourceType.Hadalite, out var h) ? h : 0) + find.Hadalite;
+            return new[]
+            {
+                new RewardEntryDto { Type = "item", Id = find.ItemId, Amount = find.Count },
+                new RewardEntryDto { Type = "resource", Id = ResourceType.Hadalite.ToString(), Amount = find.Hadalite }
+            };
+        }
+
         /// <summary>Adds what a contact yields to the cargo (nothing on a run without rewards) and returns it for the event.</summary>
-        private RewardEntryDto[] AddCargo(DiveRun run, SonarNodeKind kind, bool bold)
+        private RewardEntryDto[] AddCargo(DiveRun run, SonarNodeKind kind, bool bold, int percent = 100)
         {
             if (!run.Rewarded)
                 return Array.Empty<RewardEntryDto>();
@@ -340,6 +407,9 @@ namespace Hadal.Game
                 }
             }
 
+            // A bigger hold (Submarine Dock) carries more of what is found.
+            foreach (var key in found.Keys.ToList())
+                found[key] = Math.Max(1, found[key] * run.CargoPercent / 100 * percent / 100);
             foreach (var pair in found)
                 run.Cargo[pair.Key] = (run.Cargo.TryGetValue(pair.Key, out var had) ? had : 0) + pair.Value;
             return found.Select(p => new RewardEntryDto { Type = "resource", Id = p.Key.ToString(), Amount = p.Value }).ToArray();
@@ -360,6 +430,9 @@ namespace Hadal.Game
                 .ToList();
             if (extra != null)
                 rewards.AddRange(extra);
+            // Zone finds come home only with the hull: a sunk run loses them.
+            if (reason != DiveEnds.Sunk)
+                rewards.AddRange(run.Finds.Select(p => new ResolvedReward("item", p.Key, p.Value)));
 
             if (reason == DiveEnds.Sunk && run.Chapter > 0 && SonarChart.RowOf(run.Node) < DiveRules.RefundBeforeRow)
             {
@@ -390,8 +463,18 @@ namespace Hadal.Game
         private DiveRunDto DiveRunDto(DiveEventDto? step = null, List<ResolvedReward>? paid = null, bool firstClear = false)
         {
             var run = _state.Dive;
+            var dock = HighestLevel(DiveRules.DockId);
             if (run == null)
-                return new DiveRunDto { HullMax = DiveRules.HullMax, Power = ComputePower() };
+            {
+                var sub = DiveRules.Submarine(dock, _state.SubmarineRefit);
+                return new DiveRunDto
+                {
+                    HullMax = sub.HullMax, Pings = sub.Pings, DepthRating = sub.DepthRating, CargoPercent = sub.CargoPercent, DockLevel = dock,
+                    Refit = (int)_state.SubmarineRefit,
+                    Power = ComputePower()
+                };
+            }
+
             return new DiveRunDto
             {
                 Active = run.Active,
@@ -399,11 +482,16 @@ namespace Hadal.Game
                 Seed = run.Seed,
                 Node = run.Node,
                 Hull = run.Hull,
-                HullMax = DiveRules.HullMax,
+                HullMax = run.HullMax,
+                DepthRating = run.DepthRating == int.MaxValue ? 0 : run.DepthRating,
+                CargoPercent = run.CargoPercent,
+                DockLevel = dock,
+                Refit = (int)_state.SubmarineRefit,
                 Pings = run.Pings,
                 Revealed = run.Revealed.OrderBy(i => i).ToArray(),
                 Pending = run.Pending,
                 Cargo = run.Cargo.Select(p => new RewardEntryDto { Type = "resource", Id = p.Key.ToString(), Amount = p.Value }).ToArray(),
+                Finds = run.Finds.Select(p => new RewardEntryDto { Type = "item", Id = p.Key, Amount = p.Value }).ToArray(),
                 Rewarded = run.Rewarded,
                 EndReason = run.EndReason,
                 Paid = (paid ?? new List<ResolvedReward>()).Select(r => new RewardEntryDto { Type = r.Type, Id = r.Id, Amount = r.Amount }).ToArray(),

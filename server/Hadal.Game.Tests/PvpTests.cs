@@ -232,6 +232,12 @@ namespace Hadal.Game.Tests
             Send(c, new MarchPvpCommand { CommandId = "r", Mode = PvpRules.Reinforce, TargetId = b.PublicId }, CommandType.MarchPvp);
             Assert.Equal(CommandResultCode.Accepted, LastAck(cConnection).Result);
             var guard = c.MarchesForTests.Single();
+            // The team list names the base it guards (the march panel showed a raw node key and a 10-year timer).
+            var listed = TestSupport.Serializer.Deserialize<MarchListDto>(cConnection.Messages.Where(m => m.Delta != null).Select(m => m.Delta())
+                .SelectMany(d => d.Changes).Last(ch => ch.EntityId == EntityIds.Marches && ch.Kind != EntityChangeKind.Delete).Payload).Marches.Single();
+            Assert.Equal(PvpRules.Reinforce, listed.Kind);
+            Assert.Equal(PvpRules.TargetBase, listed.NodeType);
+            Assert.Equal(b.DisplayName, listed.TargetName);
             At(guard.ArrivesAt);
 
             Attack(a, b.PublicId);

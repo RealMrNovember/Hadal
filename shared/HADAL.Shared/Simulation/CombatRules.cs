@@ -172,7 +172,8 @@ namespace HADAL.Shared.Simulation
                 {
                     foreach (var key in counts[i].Keys.ToList())
                         counts[i][key] = Math.Max(0, counts[i][key] - (losses[i].TryGetValue(key, out var l) ? l : 0));
-                    routed[i] = counts[i].Values.Sum() < RoutShare * start[i].Values.Sum();
+                    // A side that brought nobody is routed at once: an empty base fell in one round, not ten.
+                    routed[i] = start[i].Values.Sum() <= 0 || counts[i].Values.Sum() < RoutShare * start[i].Values.Sum();
                 }
 
                 if (routed[0] || routed[1])

@@ -14,7 +14,7 @@ namespace Hadal.Game.Social
     public sealed record ChatRecord(long Id, string Channel, string SenderId, string SenderName, string AllianceTag, string Text, DateTimeOffset SentAt, bool IsSystem);
 
     /// <summary>Durable alliances, memberships and chat (docs/25). The hub keeps everything in memory and writes through.</summary>
-    public interface ISocialStore
+    public interface ISocialStore : ISafetyStore
     {
         Task InitializeAsync(CancellationToken cancellationToken);
 

@@ -33,4 +33,19 @@ namespace HADAL.Shared.DTOs
     {
         [ProtoMember(1)] public ChatMessageDto[] Messages { get; set; } = System.Array.Empty<ChatMessageDto>();
     }
+
+    /// <summary>One blocked player as the blocker sees them.</summary>
+    [ProtoContract]
+    public sealed class BlockedPlayerDto
+    {
+        [ProtoMember(1)] public string PlayerId { get; set; } = string.Empty;
+        [ProtoMember(2)] public string Name { get; set; } = string.Empty;
+    }
+
+    /// <summary>Everyone the player has blocked, newest first (entity <c>EntityIds.ChatBlocks</c>).</summary>
+    [ProtoContract]
+    public sealed class ChatBlocksDto
+    {
+        [ProtoMember(1)] public BlockedPlayerDto[] Players { get; set; } = System.Array.Empty<BlockedPlayerDto>();
+    }
 }

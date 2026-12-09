@@ -203,9 +203,15 @@ namespace Hadal.Game
         /// <summary>The descent (chapter 0) has paid its one-time cargo.</summary>
         public bool DescentRewarded { get; set; }
 
+        /// <summary>The submarine's refit chosen at the Dock (docs/07).</summary>
+        public HADAL.Shared.Simulation.SubmarineRefit SubmarineRefit { get; set; }
+
         /// <summary>The first-session guide (docs/34): where the player stands, the next step and when it started.</summary>
         public OnboardingStatus OnboardingStatus { get; set; }
         public int OnboardingIndex { get; set; }
+
+        /// <summary>Guide layout the index was saved under (OnboardingRules.GuideVersion; 0 = before versions).</summary>
+        public int OnboardingVersion { get; set; } = HADAL.Shared.Simulation.OnboardingRules.GuideVersion;
         public DateTimeOffset? OnboardingStartedAt { get; set; }
 
         /// <summary>Set on a brand-new account until its guide start is logged; not persisted.</summary>

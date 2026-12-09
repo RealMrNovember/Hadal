@@ -22,8 +22,9 @@ namespace Hadal.Game
             _state.DailyCounters[counter] = (_state.DailyCounters.TryGetValue(counter, out var d) ? d : 0) + amount;
             _state.IsDirty = true;
             _questsDirty = true;
-            // Alliance help either way round, given or received (the guide's help step, docs/34).
-            if (counter is "help" or "helped")
+            // Alliance help either way round, given, received or asked for (the guide's help step, docs/34): asking needs
+            // no mate online, so a player on their own can still finish the guide.
+            if (counter is "help" or "helped" or "helpAsk")
                 Record("assist", amount);
         }
 

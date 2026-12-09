@@ -16,5 +16,11 @@ namespace HADAL.Shared.Commands
 
         /// <summary>JWT from the Auth API (schema 3+). The account id in it is the player's identity.</summary>
         [ProtoMember(6)] public string AccessToken { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The game language ("tr", "zh-Hans"; empty = unknown). Lets the first event list arrive in one language instead of
+        /// all of them before the client sends its notification choices. Older servers ignore it.
+        /// </summary>
+        [ProtoMember(7)] public string Language { get; set; } = string.Empty;
     }
 }

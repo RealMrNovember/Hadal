@@ -368,7 +368,7 @@ namespace Hadal.Game
                 NextQueueReactor = gather.queueReactors.Where(r => r > reactor).DefaultIfEmpty(0).Min(),
                 ServerNowMs = now.ToUnixTimeMilliseconds(),
                 SonarEnergy = (int)Math.Floor(Sonar(now)),
-                SonarCapacity = MonsterRules.SonarCapacity,
+                SonarCapacity = MonsterRules.SonarCapacityFor(HighestLevel(MonsterRules.RadarBuilding)),
                 Marches = _state.Marches.Select(m => new MarchDto
                 {
                     Id = m.Id,
@@ -388,6 +388,7 @@ namespace Hadal.Game
                     FromX = m.FromX,
                     FromY = m.FromY,
                     Kind = m.Kind,
+                    TargetName = m.Pvp?.TargetName ?? string.Empty,
                     HeroIds = m.HeroIds.ToArray(),
                     HeroTroops = m.HeroTroops.ToArray(),
                     Troops = m.Troops.Select(p => TroopRules.TryParseKey(p.Key, out var type, out var tier)

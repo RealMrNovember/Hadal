@@ -47,6 +47,21 @@ namespace HADAL.Shared.DTOs
 
         /// <summary>Increases with every step, so the client can tell a new event from the same one sent again.</summary>
         [ProtoMember(17)] public int Step { get; set; }
+
+        /// <summary>Metres the submarine is rated to (docs/07); deeper rows cost overpressure hull every step.</summary>
+        [ProtoMember(18)] public int DepthRating { get; set; }
+
+        /// <summary>Cargo hold as a share of the base haul (100 = no Submarine Dock).</summary>
+        [ProtoMember(19)] public int CargoPercent { get; set; }
+
+        /// <summary>The Submarine Dock's level the stats come from.</summary>
+        [ProtoMember(20)] public int DockLevel { get; set; }
+
+        /// <summary>The submarine's refit (<c>SubmarineRefit</c> as an int; 0 = none).</summary>
+        [ProtoMember(21)] public int Refit { get; set; }
+
+        /// <summary>Zone finds aboard (items): paid when the run ends, lost if it sinks.</summary>
+        [ProtoMember(22)] public RewardEntryDto[] Finds { get; set; } = System.Array.Empty<RewardEntryDto>();
     }
 
     /// <summary>What happened at the last contact.</summary>

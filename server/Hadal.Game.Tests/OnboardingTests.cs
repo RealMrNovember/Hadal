@@ -204,6 +204,29 @@ namespace Hadal.Game.Tests
             // The first-session milestone well inside the 15-20 minutes (here only the marches take time).
             Assert.True(_clock.UtcNow - began < TimeSpan.FromMinutes(20), $"took {_clock.UtcNow - began}");
 
+            // Research and the deep (guide v2): a Research Center and its first research, the Submarine Dock, the descent.
+            Build(session, connection, ResearchRules.CenterId);
+            ClaimOk(session, connection, "ob_center");
+            var started = false;
+            foreach (var researchNode in Catalog.Research.nodes)
+            {
+                Send(session, new StartResearchCommand { CommandId = Id(), ClientSequence = 1, NodeId = researchNode.id }, CommandType.StartResearch);
+                if (LastAck(connection).Result == CommandResultCode.Accepted)
+                {
+                    started = true;
+                    break;
+                }
+            }
+
+            Assert.True(started, "no research could start at Research Center Lv.1");
+            ClaimOk(session, connection, "ob_research");
+            Build(session, connection, DiveRules.DockId);
+            ClaimOk(session, connection, "ob_dock");
+            var descent = new DiveCommand { CommandId = Id(), Action = DiveActions.Start, Chapter = 0 };
+            Send(session, descent, CommandType.Dive);
+            Assert.Equal(CommandResultCode.Accepted, LastAck(connection).Result);
+            ClaimOk(session, connection, "ob_descent");
+
             // Day one: join an alliance, say hello in its chat, help a mate (or be helped).
             Claim(session, "ob_alliance");
             Assert.Equal(nameof(QuestRejectReason.NotDone), LastAck(connection).Reason);
@@ -249,6 +272,31 @@ namespace Hadal.Game.Tests
         }
 
         [Fact]
+        public async Task Asking_for_help_completes_the_help_step_without_a_mate_online()
+        {
+            var (founder, founderConnection) = await Connect("guide-alone-founder");
+            founder.StateForTests.Wallet[ResourceType.Titanium] = 10_000;
+            Send(founder, new CreateAllianceCommand { CommandId = Id(), Name = "Quiet House", Tag = "QTH" }, CommandType.CreateAlliance);
+            Assert.Equal(CommandResultCode.Accepted, LastAck(founderConnection).Result);
+            await _world.DisconnectAsync(founder, founderConnection, default); // nobody online to help
+            var (session, connection) = await Connect("guide-alone");
+            Send(session, new JoinAllianceCommand { CommandId = Id(), AllianceId = Latest<AllianceDto>(founderConnection, EntityIds.MyAlliance).Id }, CommandType.JoinAlliance);
+            Assert.Equal(CommandResultCode.Accepted, LastAck(connection).Result);
+            session.StateForTests.OnboardingIndex = Array.IndexOf(Steps, "ob_help");
+
+            session.StateForTests.Wallet[ResourceType.Titanium] = 10_000;
+            var reactor = Building(session, BuildingProgression.ReactorId);
+            _world.HandleCommand(session, TestSupport.Upgrade(reactor.BuildingId));
+            Claim(session, "ob_help");
+            Assert.Equal(nameof(QuestRejectReason.NotDone), LastAck(connection).Reason);
+            Send(session, new RequestHelpCommand { CommandId = Id(), Kind = HelpKinds.Build, BuildingEntityId = reactor.BuildingId }, CommandType.RequestHelp);
+            Assert.Equal(CommandResultCode.Accepted, LastAck(connection).Result);
+            Claim(session, "ob_help");
+            Assert.Equal(CommandResultCode.Accepted, LastAck(connection).Result);
+            Assert.Equal(OnboardingStatus.Done, session.StateForTests.OnboardingStatus);
+        }
+
+        [Fact]
         public async Task Receiving_a_help_also_completes_the_help_step()
         {
             var (founder, founderConnection) = await Connect("guide-helper");
@@ -265,9 +313,6 @@ namespace Hadal.Game.Tests
             _world.HandleCommand(session, TestSupport.Upgrade(reactor.BuildingId));
             Send(session, new RequestHelpCommand { CommandId = Id(), Kind = HelpKinds.Build, BuildingEntityId = reactor.BuildingId }, CommandType.RequestHelp);
             Assert.Equal(CommandResultCode.Accepted, LastAck(connection).Result);
-            Claim(session, "ob_help");
-            Assert.Equal(nameof(QuestRejectReason.NotDone), LastAck(connection).Reason); // asking alone is not enough
-
             Send(founder, new HelpAllCommand { CommandId = Id() }, CommandType.HelpAll);
             Assert.Equal(CommandResultCode.Accepted, LastAck(founderConnection).Result);
             Claim(session, "ob_help");
@@ -293,6 +338,18 @@ namespace Hadal.Game.Tests
             Claim(session, "ob_reactor2");
             Assert.Equal(nameof(QuestRejectReason.NotCurrent), LastAck(connection).Reason);
             Assert.Single(_store.All, e => e.PlayerId == session.PublicId && e.Step == 1);
+        }
+
+        [Fact]
+        public void Guide_v1_indices_move_past_the_steps_added_in_v2()
+        {
+            var ids = Steps;
+            Assert.Equal("ob_center", ids[OnboardingRules.StepsAddedAtV2]);
+            Assert.Equal("ob_alliance", ids[OnboardingRules.StepsAddedAtV2 + OnboardingRules.StepsAddedInV2]);
+            Assert.Equal(11, OnboardingRules.MigrateIndex(11, 0));   // still on the gathering step
+            Assert.Equal(16, OnboardingRules.MigrateIndex(12, 0));   // was on "join an alliance": still is
+            Assert.Equal(18, OnboardingRules.MigrateIndex(14, 1));   // was on the help step: still is
+            Assert.Equal(12, OnboardingRules.MigrateIndex(12, OnboardingRules.GuideVersion));
         }
 
         [Fact]
@@ -369,7 +426,7 @@ namespace Hadal.Game.Tests
         [Fact]
         public void The_catalog_guide_is_valid_and_upcoming_unlocks_follow_the_reactor()
         {
-            Assert.InRange(Catalog.Quests.onboarding.Length, 10, 16);
+            Assert.InRange(Catalog.Quests.onboarding.Length, 10, 20); // v2: research and the descent joined the first session
             Assert.All(Catalog.Quests.onboarding, q => Assert.True(QuestRules.IsKnownType(q.type), q.id));
             Assert.Contains(Catalog.Quests.onboarding, q => q.rewards.Any(r => r.type == "troops"));
 

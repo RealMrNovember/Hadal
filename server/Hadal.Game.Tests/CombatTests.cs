@@ -60,6 +60,19 @@ namespace Hadal.Game.Tests
         }
 
         [Fact]
+        public void An_empty_side_is_routed_in_the_first_round()
+        {
+            // An empty base (three-client rally test): the attack won after one round, without losses.
+            var empty = CombatRules.Resolve(Troops, Pure("harpoon", 112, 5), new BattleSide());
+            Assert.True(empty.AttackerWon);
+            Assert.Equal(1, empty.Rounds);
+            Assert.Equal(0, empty.AttackerLost.Values.Sum());
+
+            // Nobody on either side: the defender holds, as before.
+            Assert.False(CombatRules.Resolve(Troops, new BattleSide(), new BattleSide()).AttackerWon);
+        }
+
+        [Fact]
         public void A_bigger_army_routs_its_enemy_early_and_bonuses_tip_a_mirror()
         {
             var plus50 = Run(Mix(15000, 5), Mix(10000, 5));

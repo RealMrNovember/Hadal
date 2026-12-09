@@ -200,10 +200,19 @@ namespace Hadal.Game.Tests
 
         private static async Task<ServerMessage> ReceiveAsync(WebSocket socket)
         {
+            // A message can arrive in several frames: read until its end, or a large snapshot decodes half-read (flaky EOF).
             var buffer = new byte[64 * 1024];
-            var result = await socket.ReceiveAsync(buffer, new CancellationTokenSource(5000).Token);
-            Assert.Equal(WebSocketMessageType.Binary, result.MessageType);
-            return TestSupport.Serializer.Deserialize<ServerMessage>(buffer[..result.Count]);
+            using var message = new MemoryStream();
+            using var timeout = new CancellationTokenSource(5000);
+            WebSocketReceiveResult result;
+            do
+            {
+                result = await socket.ReceiveAsync(buffer, timeout.Token);
+                Assert.Equal(WebSocketMessageType.Binary, result.MessageType);
+                message.Write(buffer, 0, result.Count);
+            } while (!result.EndOfMessage);
+
+            return TestSupport.Serializer.Deserialize<ServerMessage>(message.ToArray());
         }
     }
 }

@@ -33,6 +33,7 @@ namespace Hadal.Game
 
             var prefs = NotificationRules.Sanitize(command.Prefs);
             prefs.Saved = false;
+            UseClientLanguage(prefs.Language); // a language switch in game reaches the event texts at once
             _state.NotifyPrefs = prefs;
             _state.IsDirty = true;
             SendDelta(now, new List<EntityChangeDto> { NotificationPrefsChange(), Accepted(command.CommandId, command.ClientSequence) });
@@ -63,13 +64,30 @@ namespace Hadal.Game
             SendDelta(now, new List<EntityChangeDto> { Accepted(command.CommandId, command.ClientSequence) });
         }
 
+        private volatile string _clientLanguage = string.Empty;
+
         /// <summary>
-        /// The game language the client last sent with its notification choices ("" = not known yet). Events send their
-        /// texts in it only, which keeps the often-pushed event list small.
+        /// The game language this connection last told us: in the handshake or with its notification choices, else the
+        /// one saved with those choices ("" = not known yet). Events send their texts in it only, which keeps the
+        /// often-pushed event list small (KNOWN_ISSUES #19).
         /// </summary>
         public string Language
         {
-            get { lock (_gate) return _state.NotifyPrefs?.Language ?? string.Empty; }
+            get
+            {
+                var live = _clientLanguage;
+                if (live.Length > 0)
+                    return live;
+                lock (_gate) return _state.NotifyPrefs?.Language ?? string.Empty;
+            }
+        }
+
+        /// <summary>Remembers the language a client sent; empty or malformed codes leave the known one.</summary>
+        public void UseClientLanguage(string? code)
+        {
+            var trimmed = (code ?? string.Empty).Trim();
+            if (SocialRules.IsLanguageCode(trimmed))
+                _clientLanguage = trimmed;
         }
 
         /// <summary>What push delivery needs: the choices and the phones (a copy taken under the session lock).</summary>

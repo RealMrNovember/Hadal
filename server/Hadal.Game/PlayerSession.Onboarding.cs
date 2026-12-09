@@ -47,6 +47,15 @@ namespace Hadal.Game
 
             _state.OnboardingNew = false;
 
+            // A guide saved under an older layout: keep the player on the step they were on, not on one that moved in.
+            if (_state.OnboardingVersion < OnboardingRules.GuideVersion)
+            {
+                _state.OnboardingIndex = OnboardingRules.MigrateIndex(_state.OnboardingIndex, _state.OnboardingVersion);
+                _state.OnboardingVersion = OnboardingRules.GuideVersion;
+                _state.IsDirty = true;
+                _questsDirty = true;
+            }
+
             // A catalog with fewer steps than the player has claimed: the guide is over.
             if (_state.OnboardingStatus == OnboardingStatus.Active && _state.OnboardingIndex >= GuideSteps.Length)
             {

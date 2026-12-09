@@ -184,8 +184,11 @@ namespace HADAL.Shared.Simulation
         public static readonly TimeSpan RecoveryShield = TimeSpan.FromHours(2);
         public static readonly TimeSpan RecoveryCooldown = TimeSpan.FromHours(24);
 
-        /// <summary>Every team in a rally brings at least this many troops.</summary>
-        public const long MinRallyTroops = 100;
+        /// <summary>
+        /// Every team in a rally brings at least this many troops. 50, so a new player's one Lv.1 hero (56 troops) can join
+        /// (it was 100, which shut every one-hero player out; three-client rally test).
+        /// </summary>
+        public const long MinRallyTroops = 50;
 
         /// <summary>
         /// Shares a side's losses by "type:tier" among its contributors in proportion to what each brought, rounding so

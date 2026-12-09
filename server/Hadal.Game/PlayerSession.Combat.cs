@@ -19,7 +19,7 @@ namespace Hadal.Game
     public sealed partial class PlayerSession
     {
         /// <summary>Sonar Energy now (fills 30 an hour up to 500).</summary>
-        private double Sonar(DateTimeOffset now) => MonsterRules.SonarNow(_state.SonarStored, _state.SonarAt, now);
+        private double Sonar(DateTimeOffset now) => MonsterRules.SonarNow(_state.SonarStored, _state.SonarAt, now, HighestLevel(MonsterRules.RadarBuilding));
 
         private void SetSonar(double value, DateTimeOffset now)
         {

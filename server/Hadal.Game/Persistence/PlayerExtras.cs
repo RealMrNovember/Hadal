@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HADAL.Shared.Enums;
+using HADAL.Shared.Simulation;
 
 namespace Hadal.Game.Persistence
 {
@@ -52,7 +53,7 @@ namespace Hadal.Game.Persistence
             public OnboardingDoc? Onboarding { get; init; }
         }
 
-        private sealed record OnboardingDoc(int Status, int Index, DateTimeOffset? StartedAt);
+        private sealed record OnboardingDoc(int Status, int Index, DateTimeOffset? StartedAt, int Version = 0);
 
         /// <summary>The survival loop (docs/35): the running emergency and the roll schedule.</summary>
         private sealed partial record Doc
@@ -80,23 +81,27 @@ namespace Hadal.Game.Persistence
         {
             public DiveDoc? Dive { get; init; }
             public bool DescentRewarded { get; init; }
+            public int SubmarineRefit { get; init; }
         }
 
         private sealed record DiveDoc(bool Active, int Chapter, int Seed, int Node, int Hull, int Pings, List<int>? Revealed, bool Pending,
-            Dictionary<string, long>? Cargo, bool Rewarded, string? EndReason, int Step);
+            Dictionary<string, long>? Cargo, bool Rewarded, string? EndReason, int Step, int HullMax = 0, int DepthRating = 0, int CargoPercent = 0,
+            Dictionary<string, int>? Finds = null);
 
         private static string Serialize(PlayerState state, Doc doc) => JsonSerializer.Serialize(doc with
         {
             Dive = state.Dive is { } d
                 ? new DiveDoc(d.Active, d.Chapter, d.Seed, d.Node, d.Hull, d.Pings, d.Revealed.ToList(), d.Pending,
-                    d.Cargo.ToDictionary(p => p.Key.ToString(), p => p.Value), d.Rewarded, d.EndReason, d.Step)
+                    d.Cargo.ToDictionary(p => p.Key.ToString(), p => p.Value), d.Rewarded, d.EndReason, d.Step, d.HullMax, d.DepthRating, d.CargoPercent,
+                    d.Finds.Count == 0 ? null : new Dictionary<string, int>(d.Finds))
                 : null,
             DescentRewarded = state.DescentRewarded,
+            SubmarineRefit = (int)state.SubmarineRefit,
             Mail = new MailDoc(state.MailDay, state.MailsSent, state.MailSent.ToDictionary(p => p.Key.ToString(), p => p.Value)),
             Commands = state.RecentCommands.Count == 0 ? null
                 : state.RecentCommands.Select(c => new CommandDoc(c.Id, c.Result is { } r ? (int)r : null, c.Reason)).ToList(),
             Onboarding = state.OnboardingStatus == HADAL.Shared.Simulation.OnboardingStatus.Unknown ? null
-                : new OnboardingDoc((int)state.OnboardingStatus, state.OnboardingIndex, state.OnboardingStartedAt),
+                : new OnboardingDoc((int)state.OnboardingStatus, state.OnboardingIndex, state.OnboardingStartedAt, state.OnboardingVersion),
             Survival = state.Emergency == null && state.LastEmergencyAt == null && state.EmergencyRollHour == 0 ? null
                 : new SurvivalDoc(state.Emergency is { } e
                         ? new EmergencyDoc(e.Id, e.Kind, e.BuildingId, e.StartedAt, e.ExpiresAt, e.RepairEndsAt, e.RepairSeconds)
@@ -251,17 +256,25 @@ namespace Hadal.Game.Persistence
 
             state.ExpeditionCleared = doc.ExpeditionCleared;
             state.DescentRewarded = doc.DescentRewarded;
+            state.SubmarineRefit = DiveRules.IsRefit(doc.SubmarineRefit) ? (SubmarineRefit)doc.SubmarineRefit : SubmarineRefit.None;
             if (doc.Dive is { } dive)
             {
                 state.Dive = new DiveRun
                 {
                     Active = dive.Active, Chapter = dive.Chapter, Seed = dive.Seed, Node = dive.Node, Hull = dive.Hull, Pings = dive.Pings,
-                    Pending = dive.Pending, Rewarded = dive.Rewarded, EndReason = dive.EndReason ?? string.Empty, Step = dive.Step
+                    Pending = dive.Pending, Rewarded = dive.Rewarded, EndReason = dive.EndReason ?? string.Empty, Step = dive.Step,
+                    // Runs saved before the submarine stats existed keep the old fixed submarine.
+                    HullMax = dive.HullMax > 0 ? dive.HullMax : DiveRules.HullMax,
+                    DepthRating = dive.DepthRating > 0 ? dive.DepthRating : int.MaxValue,
+                    CargoPercent = dive.CargoPercent > 0 ? dive.CargoPercent : 100
                 };
                 state.Dive.Revealed.UnionWith(dive.Revealed ?? new List<int>());
                 foreach (var pair in dive.Cargo ?? new Dictionary<string, long>())
                     if (Enum.TryParse<ResourceType>(pair.Key, out var resource))
                         state.Dive.Cargo[resource] = pair.Value;
+                foreach (var pair in dive.Finds ?? new Dictionary<string, int>())
+                    if (pair.Value > 0)
+                        state.Dive.Finds[pair.Key] = pair.Value;
             }
             state.AvatarId = doc.Avatar ?? string.Empty;
             foreach (var pair in doc.Troops ?? new Dictionary<string, long>())
@@ -343,6 +356,7 @@ namespace Hadal.Game.Persistence
                 state.OnboardingStatus = (HADAL.Shared.Simulation.OnboardingStatus)onboarding.Status;
                 state.OnboardingIndex = Math.Max(0, onboarding.Index);
                 state.OnboardingStartedAt = onboarding.StartedAt;
+                state.OnboardingVersion = onboarding.Version;
             }
 
             if (doc.Survival is { } survival)

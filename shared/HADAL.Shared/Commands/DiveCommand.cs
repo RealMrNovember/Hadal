@@ -30,6 +30,9 @@ namespace HADAL.Shared.Commands
         public const string Choose = "choose";
         public const string Surface = "surface";
         public const string View = "view";
+
+        /// <summary>Choose the submarine's refit at the Dock: <see cref="DiveCommand.Node"/> is the <c>SubmarineRefit</c>.</summary>
+        public const string Refit = "refit";
     }
 
     public static class DiveChoices
